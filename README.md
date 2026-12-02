@@ -50,7 +50,7 @@ bus.emit(FakeMessage("recognizer_loop:utterance", {"utterances": ["hello"]}))
 ## Related projects
 
 - [ovos-bus-client](https://github.com/OpenVoiceOS/ovos-bus-client): the real bus client that `FakeBus` stands in for.
-- [ovos-config](https://github.com/OpenVoiceOS/ovos-config): reads `mycroft.conf`, which `LOG`, `PIDLock` and `ovos-logs` use.
+- [ovos-config](https://github.com/OpenVoiceOS/ovos-config): gives the config folder name and the config values that `LOG`, `PIDLock` and `ovos-logs` use.
 - [ovos-workshop](https://github.com/OpenVoiceOS/ovos-workshop): the skill framework built on these helpers.
 
 Report a bug as an issue on this repository.
