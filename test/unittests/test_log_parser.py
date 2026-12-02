@@ -496,5 +496,23 @@ class TestOvosLogsCLINoStrayFiles(unittest.TestCase):
                           f"stray files created in cwd: {after - before}")
 
 
+class TestParseTimeOrder(unittest.TestCase):
+    """parse_time reads dates in the order that the help text shows."""
+
+    def test_ambiguous_date_is_day_first(self) -> None:
+        from ovos_utils.log_parser import parse_time
+        self.assertEqual(parse_time("01-11-2026 00:00"), datetime(2026, 11, 1))
+
+    def test_unambiguous_date(self) -> None:
+        from ovos_utils.log_parser import parse_time
+        self.assertEqual(parse_time("13-11-2026 00:00"), datetime(2026, 11, 13))
+
+    def test_ymd_config_is_year_first(self) -> None:
+        from ovos_utils import log_parser
+        with unittest.mock.patch.object(log_parser, "date_format", "YMD"):
+            self.assertEqual(log_parser.parse_time("2026-01-11 00:00"),
+                             datetime(2026, 1, 11))
+
+
 if __name__ == "__main__":
     unittest.main()
