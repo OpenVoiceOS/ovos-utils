@@ -328,7 +328,7 @@ def ovos_logs():
 @ovos_logs.command()
 @click.option("--start", "-s", help=STARTTIMEHELP)
 @click.option("--until", "-u", help=f"end time of the log slice [default: now]")
-@click.option("--logs", "-l", multiple=True, default=get_available_logs(), help=LOGSOPTHELP, show_default=True)
+@click.option("--logs", "-l", multiple=True, help=LOGSOPTHELP)
 @click.option("--paths", "-p", multiple=True, default=get_log_paths(), help=f"the directory logs reside in", show_default=True)
 @click.option("--file", "-f", is_flag=False, flag_value=get_timestamped_filename("slice", "log"),
               default=None, help=f"output as file (if flagged, but not specified: {get_timestamped_filename('slice', 'log')})")
@@ -451,7 +451,7 @@ def slice(start, until, logs, paths, file):
 @click.option("--debug", "-d", is_flag=True, help="display debug messages")
 @click.option("--start", "-s", help=STARTTIMEHELP)
 @click.option("--until", "-u", help=f"end time of the log slice [default: now]")
-@click.option("--logs", "-l", multiple=True, default=get_available_logs(), help=LOGSOPTHELP, show_default=True)
+@click.option("--logs", "-l", multiple=True, help=LOGSOPTHELP)
 @click.option("--paths", "-p", multiple=True, type=click.Path(), default=get_log_paths(), help=f"the directory logs reside in", show_default=True)
 @click.option("--file", "-f", is_flag=False, type=click.Path(), flag_value=get_timestamped_filename("list", "log"), default=None,
               help=f"output as file (if flagged, but not specified: {get_timestamped_filename('list', 'log')})")
@@ -605,7 +605,7 @@ def show(log, paths):
 @ovos_logs.command()
 @click.option("--size", "-s", is_flag=False, flag_value=None, default=0, help="truncate logs to a given size (in bytes)")
 @click.option("--date", "-d", help="truncate logs to a given date")
-@click.option("--logs", "-l", multiple=True, default=get_available_logs(), help=LOGSOPTHELP, show_default=True)
+@click.option("--logs", "-l", multiple=True, help=LOGSOPTHELP)
 @click.option("--paths", "-p", multiple=True, type=click.Path(), default=get_log_paths(), help=f"the directory logs reside in", show_default=True)
 def reduce(size, date, logs, paths):
     """\b
