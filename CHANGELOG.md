@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.8a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.8a2) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.8a1...0.15.8a2)
+
+**Merged pull requests:**
+
+- docs: README, docs index, navigation and agent hints [\#478](https://github.com/OpenVoiceOS/ovos-utils/pull/478) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.8a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.8a1) (2026-12-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.7a3...0.15.8a1)
