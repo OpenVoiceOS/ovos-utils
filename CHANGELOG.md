@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.10a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.10a1) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.9a1...0.15.10a1)
+
+**Closed issues:**
+
+- ovos-logs reads a DD-MM date as month first [\#477](https://github.com/OpenVoiceOS/ovos-utils/issues/477)
+
+**Merged pull requests:**
+
+- fix: ovos-logs reads an ambiguous date day first [\#480](https://github.com/OpenVoiceOS/ovos-utils/pull/480) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.9a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.9a1) (2026-12-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.8a2...0.15.9a1)
@@ -370,10 +382,6 @@
 ## [0.11.0a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.11.0a1) (2026-05-25)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.10.0a1...0.11.0a1)
-
-**Merged pull requests:**
-
-- feat: fakebus Message subclasses ovos\_spec\_tools.Message — no API break [\#375](https://github.com/OpenVoiceOS/ovos-utils/pull/375) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.10.0a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.10.0a1) (2026-05-22)
 
