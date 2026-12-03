@@ -514,5 +514,21 @@ class TestParseTimeOrder(unittest.TestCase):
                              datetime(2026, 1, 11))
 
 
+class TestLogsPathWithoutLogsOption(unittest.TestCase):
+    """-p without -l uses the logs found in that directory."""
+
+    def test_list_uses_logs_found_in_path(self) -> None:
+        from click.testing import CliRunner
+        from ovos_utils.log_parser import ovos_logs
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "skills.log"), "w") as f:
+                f.write("2026-11-27 07:01:15.000 - skills - x:y:2 - ERROR - boom\n")
+            result = CliRunner().invoke(
+                ovos_logs, ["list", "-e", "-s", "2026-11-01 00:00", "-p", tmpdir])
+        self.assertNotIn("Invalid log name", result.output)
+        self.assertIn("boom", result.output)
+
+
 if __name__ == "__main__":
     unittest.main()

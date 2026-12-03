@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.15.9a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.9a1) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.8a2...0.15.9a1)
+
+**Closed issues:**
+
+- ovos-logs: -p without -l refuses the logs in that directory [\#476](https://github.com/OpenVoiceOS/ovos-utils/issues/476)
+
+**Merged pull requests:**
+
+- fix: ovos-logs uses the logs found in the -p directory when -l is absent [\#479](https://github.com/OpenVoiceOS/ovos-utils/pull/479) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.15.8a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.8a2) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.8a1...0.15.8a2)
+
+**Merged pull requests:**
+
+- docs: README, docs index, navigation and agent hints [\#478](https://github.com/OpenVoiceOS/ovos-utils/pull/478) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.15.8a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.8a1) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.7a3...0.15.8a1)
+
+**Merged pull requests:**
+
+- fix: read skills.installer when it is used, not only at startup [\#475](https://github.com/OpenVoiceOS/ovos-utils/pull/475) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.7a3](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.7a3) (2026-11-17)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.7a2...0.15.7a3)
@@ -351,17 +379,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.9.0a1...0.10.0a1)
 
-**Merged pull requests:**
-
-- feat: migrate ovos-utils onto ovos-spec-tools [\#373](https://github.com/OpenVoiceOS/ovos-utils/pull/373) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.9.0a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.9.0a1) (2026-05-18)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.8.5...0.9.0a1)
-
-**Merged pull requests:**
-
-- feat: AsyncFakeBus alongside FakeBus [\#371](https://github.com/OpenVoiceOS/ovos-utils/pull/371) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.8.5](https://github.com/OpenVoiceOS/ovos-utils/tree/0.8.5) (2026-03-11)
 
