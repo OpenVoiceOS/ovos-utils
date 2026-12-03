@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.8a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.8a1) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.7a3...0.15.8a1)
+
+**Merged pull requests:**
+
+- fix: read skills.installer when it is used, not only at startup [\#475](https://github.com/OpenVoiceOS/ovos-utils/pull/475) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.7a3](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.7a3) (2026-11-17)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.7a2...0.15.7a3)
