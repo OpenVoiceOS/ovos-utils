@@ -276,7 +276,7 @@ def valid_log(logs, paths):
 
 def parse_time(time_str):
     try:
-        time = parse(time_str)
+        time = parse(time_str, dayfirst=date_format != "YMD", yearfirst=date_format == "YMD")
     except ValueError:
         return None
     return time
