@@ -528,6 +528,9 @@ class FakeBus:
 
     def remove_all_listeners(self, event_name):
         self.ee.remove_all_listeners(event_name)
+        for handler, regs in list(self._dedup_registrations.items()):
+            for ev, wrapped in [r for r in regs if r[0] == event_name]:
+                self._forget_dedup_entry(handler, ev, wrapped)
 
     def create_client(self):
         return self
@@ -732,8 +735,7 @@ class AsyncFakeBus:
         except Exception:
             pass
 
-    def remove_all_listeners(self, event_name):
-        self.ee.remove_all_listeners(event_name)
+    remove_all_listeners = FakeBus.remove_all_listeners
 
     # ------------------------------------------------------------------
     # Lifecycle (async)
