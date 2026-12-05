@@ -176,10 +176,6 @@ class LatencyHistogram:
     def snapshot(self) -> Mapping[str, Any]:
         """Return a detached, JSON-friendly cumulative snapshot."""
         with self._lock:
-            # zip(strict=) is 3.10+; the invariant it guarded still holds
-            # by construction (_buckets is sized from _bounds), so assert it
-            # rather than silently truncating if that ever changes.
-            assert len(self._bounds) == len(self._buckets)
             buckets = {
                 f"le_{format(bound, '.17g')}": count
                 for bound, count in zip(self._bounds, self._buckets)

@@ -32,13 +32,9 @@ def flatten_list(some_list: List[Union[List, tuple]], tuples: bool = True) -> Li
     Example:
         flatten_list([[1, 2], [3, 4]]) -> [1, 2, 3, 4]
     """
-    _flatten = lambda l: [item for sublist in l for item in sublist]
-    if tuples:
-        while any(isinstance(x, (list, tuple)) for x in some_list):
-            some_list = _flatten(some_list)
-    else:
-        while any(isinstance(x, list) for x in some_list):
-            some_list = _flatten(some_list)
+    nested = (list, tuple) if tuples else list
+    while any(isinstance(x, nested) for x in some_list):
+        some_list = [item for sublist in some_list for item in sublist]
     return some_list
 
 

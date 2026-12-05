@@ -161,13 +161,7 @@ class LOG:
         if cls.name is not None:
             name = cls.name + " - "
 
-        # Frames:
-        # [0] - _get_real_logger()
-        # [1] - debug(), info(), warning(), or error()
-        # [2] - caller
-        # Only the caller's frame is needed. inspect.stack() built a record
-        # for every frame on the stack and read each one's source line from
-        # disk, on every log call.
+        # frame 0 is this method, 1 is debug()/info()/..., 2 is the caller
         caller = sys._getframe(2)
         module_name = caller.f_globals.get('__name__', '')
         name += module_name + ':' + caller.f_code.co_name + ':' + str(caller.f_lineno)
@@ -259,38 +253,27 @@ def get_logs_config(service_name: Optional[str] = None,
             LOG.warning("ovos_config not available. Falling back to defaults")
             _cfg = {}
 
-    # First try and get the "logging" section
+    # "logs" is read from the most specific section that defines it:
+    # logging.<service_name>, then logging, then the root of the config
     logging_conf = _cfg.get("logging")
-    # For compatibility we try to get the "logs" from the root level
-    # and default to empty which is used in case there is no logging
-    # section
     _logs_conf = _cfg.get("logs") or {}
-    if logging_conf:  # We found a logging section
-        # if "logs" is defined in "logging" use that as the default
-        # where per-service "logs" are not defined
+    if logging_conf:
         _logs_conf = logging_conf.get("logs") or _logs_conf
-        # Now get our config by service name
         if service_name:
             _cfg = logging_conf.get(service_name) or logging_conf
         else:
-            # No service name specified, use `logging` configuration
             _cfg = logging_conf
-        # and if "logs" is redefined in "logging.<service_name>" use that
         _logs_conf = _cfg.get("logs") or _logs_conf
-    # Grab the log level from whatever section we found, defaulting to INFO
-    _log_level = _cfg.get("log_level", "INFO")
-    _logs_conf["level"] = _log_level
+    _logs_conf["level"] = _cfg.get("log_level", "INFO")
     return _logs_conf
 
 
-# Tracks (message, caller) pairs already logged so each unique deprecation
-# is only reported once instead of spamming the logs on every call
+# (message, origin, caller) of each deprecation already logged: each one is
+# reported once
 _logged_deprecations = set()
 
-# Cheap, `inspect.stack()`-free pre-check keyed on the immediate caller's code
-# object/line rather than the fully resolved origin. Repeat calls from the
-# same call site short-circuit before paying for the O(n) stack walk needed
-# to resolve `_logged_deprecations`'s (message, origin) key.
+# Keyed on the immediate call site, so a repeat call returns before the
+# inspect.stack() walk that resolves the `_logged_deprecations` key
 _logged_deprecations_fast = set()
 
 
@@ -324,8 +307,7 @@ def log_deprecation(log_message: str = "DEPRECATED",
     for call in stack:
         module = inspect.getmodule(call.frame)
         name = module.__name__ if module else call.filename
-        if any((name if name.startswith(x) else None
-                for x in ("ovos_utils.log", "<"))):
+        if name.startswith(("ovos_utils.log", "<")):
             # Skip calls from this module and unittests to get at real origin
             continue
         if not origin_module:
@@ -333,22 +315,17 @@ def log_deprecation(log_message: str = "DEPRECATED",
             origin_module = name
             log_name = f"{LOG.name} - {name}:{func_name or call[3]}:{call[2]}"
             continue
-        if excluded_package_refs and any((name.startswith(x) for x in
-                                          excluded_package_refs)):
+        if excluded_package_refs and \
+                name.startswith(tuple(excluded_package_refs)):
             continue
         if not name.startswith(origin_module):
             call_info = f"{name}:{call.lineno}"
             break
-    # Only log each unique deprecation (message + caller) once
     dedupe_key = (log_message, log_name, call_info)
     _logged_deprecations_fast.add(fast_key)
     if dedupe_key in _logged_deprecations:
         return
     _logged_deprecations.add(dedupe_key)
-    # One fixed child logger for every deprecation (#447). The origin that
-    # used to be the logger name stays in the message, so a deployment can
-    # put a logging.Filter or a level on `<LOG.name>.deprecation` and still
-    # read which call site each record names.
     origin = log_name[len(LOG.name) + 3:] if log_name != LOG.name else ""
     deprecation_logger().warning(
         f"Deprecation version={deprecation_version}. Origin={origin}. "
@@ -358,22 +335,14 @@ def log_deprecation(log_message: str = "DEPRECATED",
 def deprecation_logger() -> logging.Logger:
     """The logger every deprecation warning is written to.
 
-    Named ``<LOG.name>.deprecation`` (``OVOS.deprecation`` by default), a
-    dotted child of the OVOS logger, so a deployment can silence or route
-    deprecations with a standard ``logging.Filter`` or a level on that one
-    name instead of on a per-call-site logger it cannot name in advance
-    (#447). It carries the same stdout and file handlers as every other
-    OVOS logger. Propagation is left on, unlike the per-call-site loggers,
-    so a handler on the root logger receives the record too and a
-    deployment can route deprecations without touching OVOS handlers.
-    ``propagate`` is set once, when the logger is first built: a setting a
-    deployment puts on the logger afterwards is not reverted by a later
-    deprecation.
+    It is named ``<LOG.name>.deprecation`` (``OVOS.deprecation`` by default),
+    so a deployment can filter or route every deprecation on one name. It
+    propagates to the root logger, unlike the per-call-site loggers.
+    ``propagate`` is set only when the logger is built: a later change by the
+    deployment stays.
     """
     name = f"{LOG.name}.deprecation"
     if name in LOG._loggers:
-        # already built: a deployment that set propagate (or a level, or a
-        # filter) on it keeps that setting across every later deprecation
         return LOG._loggers[name]
     logger = LOG.create_logger(name)
     logger.propagate = True

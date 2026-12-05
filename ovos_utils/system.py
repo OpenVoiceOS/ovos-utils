@@ -325,7 +325,6 @@ def module_property(func):
     Function names must be prefixed with an underscore.
     :param func: function to decorate
     """
-    import sys
     module = sys.modules[func.__module__]
 
     def fallback_getattr(name):
