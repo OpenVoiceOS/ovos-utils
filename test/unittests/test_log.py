@@ -5,7 +5,7 @@ import unittest
 import importlib
 import logging
 
-from os.path import join, dirname, isdir, isfile
+from os.path import join, dirname, isfile
 from unittest.mock import patch, Mock
 
 
