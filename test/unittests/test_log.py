@@ -1,5 +1,6 @@
 import os
 import shutil
+import tempfile
 import unittest
 import importlib
 import logging
@@ -17,12 +18,9 @@ def _forget_deprecation_logger():
 
 
 class TestLog(unittest.TestCase):
-    test_dir = join(dirname(__file__), "log_test")
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        if isdir(cls.test_dir):
-            shutil.rmtree(cls.test_dir)
+    def setUp(self) -> None:
+        self.test_dir = tempfile.mkdtemp(prefix="ovos_log_test_")
+        self.addCleanup(shutil.rmtree, self.test_dir, ignore_errors=True)
 
     def test_log(self):
         import ovos_utils.log
