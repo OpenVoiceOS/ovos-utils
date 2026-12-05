@@ -160,5 +160,5 @@ def xdg_state_home() -> Path:
     return _path_from_env("XDG_STATE_HOME", Path.home() / ".local" / "state")
 
 
-# Deprecated, but remains for backward compatibility.
+# Evaluated once at import; it does not follow later changes to the environment.
 XDG_CACHE_HOME = xdg_cache_home()
