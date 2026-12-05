@@ -194,17 +194,19 @@ class TestEvents(unittest.TestCase):
 @_ignore_event_scheduler_moved
 class TestEventSchedulerInterface(unittest.TestCase):
     from ovos_utils.events import EventSchedulerInterface
-    bus = FakeBus()
-    # class-body instantiation runs at collection/import time, before the
-    # pytest filterwarnings mark above applies to test items -- silence
-    # the deprecated-shim noise locally instead.
-    with warnings.catch_warnings():
-        warnings.filterwarnings(
-            "ignore",
-            message="EventSchedulerInterface moved to ovos_bus_client",
-            category=DeprecationWarning,
-        )
-        interface = EventSchedulerInterface(bus=bus, skill_id="test")
+
+    def setUp(self) -> None:
+        # a fresh bus and interface per test: tests append to the
+        # interface's scheduled_repeats and change its id
+        self.bus = FakeBus()
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore",
+                message="EventSchedulerInterface moved to ovos_bus_client",
+                category=DeprecationWarning,
+            )
+            self.interface = self.EventSchedulerInterface(bus=self.bus,
+                                                          skill_id="test")
 
     def test_00_init(self):
         from ovos_utils.events import EventContainer
