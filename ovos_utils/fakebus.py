@@ -282,32 +282,23 @@ class FakeBus:
                 message.context["session"] = sess.serialize()
             except ImportError:  # don't care
                 message.context["session"] = {"session_id": self.session_id}
-        # on_message runs BEFORE the handlers below, matching the real
-        # MessageBusClient.on_message order (receive -> take-inbound-session
-        # -> dispatch to handlers). It never folds the default session (see
-        # on_message) -- only a named session it observes gets ``update``'d,
-        # and running that after the handlers would wipe any in-place /
-        # synced mutation a handler made this same tick (handle_session_sync
-        # merging intent_context, handle_add_context injecting context
-        # frames, ...), because the message's session snapshot was stamped
-        # at emit-time, before those mutations landed.
-        #
-        # A malformed carrier (SESSION-1 §2.5) is a per-message producer
-        # fault: on_message() drops the whole message -- no listener runs --
-        # and emits ``ovos.session.rejected`` itself. Nothing more to do here.
-        if not self.on_message(message.serialize()):
+        # on_message runs before the handlers, as in MessageBusClient. The
+        # session in the message is the emit-time snapshot: a named-session
+        # update after the handlers would undo what a handler changed.
+        # on_message returns False when it dropped a malformed session
+        # carrier (SESSION-1 §2.5); it emits ``ovos.session.rejected`` itself.
+        serialized = message.serialize()
+        if not self.on_message(serialized):
             return
-        self._deliver(message, is_intent_twin)
+        self._deliver(message, is_intent_twin, serialized)
 
-    def _deliver(self, message, is_intent_twin=False):
+    def _deliver(self, message, is_intent_twin=False, serialized=None):
         """Dispatch ``message`` to local listeners, unconditionally.
 
-        Split out of :meth:`emit` so ``on_message`` can deliver the
-        ``ovos.session.rejected`` notice (SESSION-1 §2.5) straight to
-        listeners without going back through ``emit()``'s default-session
-        stamping -- the rejection carries no session at all.
+        ``on_message`` calls this directly for ``ovos.session.rejected``,
+        which carries no session and so must not pass through ``emit()``.
         """
-        self.ee.emit("message", message.serialize())
+        self.ee.emit("message", serialized or message.serialize())
         try:
             self.ee.emit(message.msg_type, message)
         except Exception as e:
@@ -440,47 +431,28 @@ class FakeBus:
         else:
             message = args[1]
         parsed_message = FakeMessage.deserialize(message)
+        # only the absence of the optional ovos-bus-client is ignored: an
+        # error in the session code below must surface
         try:
-            # ovos-bus-client is an optional dependency of this extra; only
-            # its ABSENCE is swallowed here. ``resolve_session_id`` /
-            # ``session_carrier`` are guaranteed by the >=2.11.4a1 floor
-            # pin below, so a real bug in the block that follows must not
-            # be misread as "not installed" and silently disable named-
-            # session tracking.
             from ovos_bus_client.session import (Session, SessionManager,
                                                  DEFAULT_SESSION_ID,
                                                  MalformedSession,
                                                  resolve_session_id,
                                                  session_carrier)
         except ImportError:
-            return True  # ovos-bus-client not installed -- don't care
-        # OVOS-SESSION-2 §5.1's arrival merge is a once-per-utterance
-        # orchestrator-intake fold, not a per-observed-message one (see
-        # core#915 / ovos-bus-client's MessageBusClient._take_inbound_
-        # session). A FakeBus models ONE bus connection for a test, and a
-        # test drives far more default-session traffic through it than
-        # one fold per utterance -- replies, handled-acks, forwarded
-        # frames. Calling ``update`` (a wholesale replace using spec
-        # defaults for omitted fields, not a field-by-field merge) on
-        # every observed default-session message would wipe stored
-        # fields a later message's carrier simply doesn't restate,
-        # violating §2.6 (mutation only at lifecycle boundaries). A test
-        # that wants the orchestrator's own intake semantics calls
-        # ``SessionManager.fold_inbound`` explicitly, the same as core
-        # does at its own intake point.
+            return True
+        # The default session is never updated from an observed message
+        # (OVOS-SESSION-2 §5.1, §2.6): ``update`` replaces the stored session,
+        # so a carrier that omits a field would reset it. A test that wants
+        # the orchestrator intake calls ``SessionManager.fold_inbound``.
         try:
             carrier = session_carrier(parsed_message)
             if resolve_session_id(carrier) != DEFAULT_SESSION_ID:
                 sess = Session.from_message(parsed_message)
                 SessionManager.update(sess)
         except MalformedSession as e:
-            # OVOS-SESSION-1 §2.5: a non-object session carrier is a
-            # per-message producer fault, not a transport fault -- drop the
-            # WHOLE message (no listener runs) and keep going, same as
-            # MessageBusClient.on_message. A FakeBus has no transport to
-            # tear down, but it still must not silently swallow the
-            # rejection: emit ``ovos.session.rejected`` so a listener can
-            # observe/count the drop, exactly as the real bus does.
+            # OVOS-SESSION-1 §2.5: drop the whole message and emit
+            # ``ovos.session.rejected``, as MessageBusClient.on_message does
             LOG.warning(f"discarding bus message with malformed session: {e}")
             self._deliver(_session_rejected_message(parsed_message))
             return False
@@ -491,26 +463,17 @@ class FakeBus:
             from ovos_bus_client.session import Session, SessionManager
             new_session = message.data["session_data"]
             sess = Session.deserialize(new_session)
-            # payload is default_session.serialize() (id == "default"); the
-            # SessionManager singleton syncs default_session by id, so the
-            # deprecated make_default flag is not needed.
             SessionManager.update(sess)
             LOG.debug("synced default_session")
         except ImportError:
             pass  # don't care
 
     def wait_for_message(self, message_type, timeout=3.0):
-        """Wait for a message of a specific type.
+        """Wait up to ``timeout`` seconds for a ``message_type`` message.
 
-        Arguments:
-            message_type (str): the message type of the expected message
-            timeout: seconds to wait before timeout, defaults to 3
-
-        Returns:
-            The received message or None if the response timed out
+        Returns the message, or None on timeout.
         """
         received_event = Event()
-        received_event.clear()
 
         msg = None
 
@@ -524,20 +487,13 @@ class FakeBus:
         return msg
 
     def wait_for_response(self, message, reply_type=None, timeout=3.0):
-        """Send a message and wait for a response.
+        """Emit ``message`` and wait up to ``timeout`` seconds for the reply.
 
-        Arguments:
-            message (Message): message to send
-            reply_type (str): the message type of the expected reply.
-                              Defaults to "<message.msg_type>.response".
-            timeout: seconds to wait before timeout, defaults to 3
-
-        Returns:
-            The received message or None if the response timed out
+        ``reply_type`` defaults to "<message.msg_type>.response".
+        Returns the reply, or None on timeout.
         """
         reply_type = reply_type or message.msg_type + ".response"
         received_event = Event()
-        received_event.clear()
 
         msg = None
 
@@ -813,16 +769,11 @@ class AsyncFakeBus:
                 message.context["session"] = sess.serialize()
             except ImportError:  # don't care
                 message.context["session"] = {"session_id": self.session_id}
-        # on_message runs BEFORE handlers — see FakeBus.emit for the rationale
-        # (running a named-session update after handlers would wipe an
-        # in-place / synced mutation a handler made this same tick with the
-        # stale emit-time snapshot).
-        #
-        # A malformed carrier (SESSION-1 §2.5) drops the whole message --
-        # see FakeBus.on_message / FakeBus._deliver.
-        if not self.on_message(message.serialize()):
+        # same order as FakeBus.emit: on_message, then the handlers
+        serialized = message.serialize()
+        if not self.on_message(serialized):
             return
-        self._deliver(message, is_intent_twin)
+        self._deliver(message, is_intent_twin, serialized)
 
     # ------------------------------------------------------------------
     # Sync helpers used internally — same as FakeBus
@@ -831,77 +782,8 @@ class AsyncFakeBus:
     _bridge_intent_topic = FakeBus._bridge_intent_topic
     _deliver = FakeBus._deliver
 
-    def on_message(self, *args):
-        """Handle an incoming websocket message.
-
-        @param args:
-            message (str): serialized Message
-        @return: False if the message was dropped (SESSION-1 §2.5 malformed
-            carrier -- the caller must not deliver it to listeners), True
-            otherwise.
-        """
-        if len(args) == 1:
-            message = args[0]
-        else:
-            message = args[1]
-        parsed_message = FakeMessage.deserialize(message)
-        try:
-            # ovos-bus-client is an optional dependency of this extra; only
-            # its ABSENCE is swallowed here. ``resolve_session_id`` /
-            # ``session_carrier`` are guaranteed by the >=2.11.4a1 floor
-            # pin below, so a real bug in the block that follows must not
-            # be misread as "not installed" and silently disable named-
-            # session tracking.
-            from ovos_bus_client.session import (Session, SessionManager,
-                                                 DEFAULT_SESSION_ID,
-                                                 MalformedSession,
-                                                 resolve_session_id,
-                                                 session_carrier)
-        except ImportError:
-            return True  # ovos-bus-client not installed -- don't care
-        # OVOS-SESSION-2 §5.1's arrival merge is a once-per-utterance
-        # orchestrator-intake fold, not a per-observed-message one (see
-        # core#915 / ovos-bus-client's MessageBusClient._take_inbound_
-        # session). A FakeBus models ONE bus connection for a test, and a
-        # test drives far more default-session traffic through it than
-        # one fold per utterance -- replies, handled-acks, forwarded
-        # frames. Calling ``update`` (a wholesale replace using spec
-        # defaults for omitted fields, not a field-by-field merge) on
-        # every observed default-session message would wipe stored
-        # fields a later message's carrier simply doesn't restate,
-        # violating §2.6 (mutation only at lifecycle boundaries). A test
-        # that wants the orchestrator's own intake semantics calls
-        # ``SessionManager.fold_inbound`` explicitly, the same as core
-        # does at its own intake point.
-        try:
-            carrier = session_carrier(parsed_message)
-            if resolve_session_id(carrier) != DEFAULT_SESSION_ID:
-                sess = Session.from_message(parsed_message)
-                SessionManager.update(sess)
-        except MalformedSession as e:
-            # OVOS-SESSION-1 §2.5: a non-object session carrier is a
-            # per-message producer fault, not a transport fault -- drop the
-            # WHOLE message (no listener runs) and keep going, same as
-            # MessageBusClient.on_message. Emit ``ovos.session.rejected``
-            # so a listener can observe/count the drop, exactly as the
-            # real bus does.
-            LOG.warning(f"discarding bus message with malformed session: {e}")
-            self._deliver(_session_rejected_message(parsed_message))
-            return False
-        return True
-
-    def on_default_session_update(self, message):
-        try:  # replicate side effects
-            from ovos_bus_client.session import Session, SessionManager
-            new_session = message.data["session_data"]
-            sess = Session.deserialize(new_session)
-            # payload is default_session.serialize() (id == "default"); the
-            # SessionManager singleton syncs default_session by id, so the
-            # deprecated make_default flag is not needed.
-            SessionManager.update(sess)
-            LOG.debug("synced default_session")
-        except ImportError:
-            pass  # don't care
+    on_message = FakeBus.on_message
+    on_default_session_update = FakeBus.on_default_session_update
 
     def on_error(self, error):
         LOG.error(error)
@@ -917,14 +799,9 @@ class AsyncFakeBus:
     # ------------------------------------------------------------------
 
     async def wait_for_message(self, message_type, timeout=3.0):
-        """Wait for a message of a specific type.
+        """Wait up to ``timeout`` seconds for a ``message_type`` message.
 
-        Arguments:
-            message_type (str): the message type of the expected message
-            timeout: seconds to wait before timeout, defaults to 3
-
-        Returns:
-            The received message or None if the response timed out
+        Returns the message, or None on timeout.
         """
         evt = asyncio.Event()
         captured = {"msg": None}
@@ -941,16 +818,10 @@ class AsyncFakeBus:
         return captured["msg"]
 
     async def wait_for_response(self, message, reply_type=None, timeout=3.0):
-        """Send a message and wait for a response.
+        """Emit ``message`` and wait up to ``timeout`` seconds for the reply.
 
-        Arguments:
-            message (Message): message to send
-            reply_type (str): the message type of the expected reply.
-                              Defaults to "<message.msg_type>.response".
-            timeout: seconds to wait before timeout, defaults to 3
-
-        Returns:
-            The received message or None if the response timed out
+        ``reply_type`` defaults to "<message.msg_type>.response".
+        Returns the reply, or None on timeout.
         """
         reply_type = reply_type or message.msg_type + ".response"
         evt = asyncio.Event()

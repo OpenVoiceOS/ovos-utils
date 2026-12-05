@@ -213,11 +213,7 @@ def resolve_resource_file(res_name: str, root_path: Optional[str] = None,
         return filename
 
     # look in ovos_utils package itself
-    found = resolve_ovos_resource_file(res_name)
-    if found:
-        return found
-
-    return None  # Resource cannot be resolved
+    return resolve_ovos_resource_file(res_name)
 
 
 def read_vocab_file(path: str) -> List[List[str]]:
@@ -460,8 +456,7 @@ try:
                                           "change event callback")
 
                 elif event.event_type in self._events:
-                    if event.src_path not in self._changed_files:
-                        self._changed_files.add(event.src_path)
+                    self._changed_files.add(event.src_path)
 
 except ImportError:
     LOG.error("Failed to import watchdog module. FileWatcher will not be available. "
