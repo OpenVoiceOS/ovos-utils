@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.11a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.11a1) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.10a2...0.15.11a1)
+
+**Closed issues:**
+
+- fix: nested\_delete tests the top-level dict instead of the current nested dict [\#487](https://github.com/OpenVoiceOS/ovos-utils/issues/487)
+
+**Merged pull requests:**
+
+- fix: nested\_delete tests the current nested dict [\#489](https://github.com/OpenVoiceOS/ovos-utils/pull/489) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.10a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.10a2) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.10a1...0.15.10a2)
@@ -367,17 +379,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.11.2a1...0.12.0a1)
 
-**Merged pull requests:**
-
-- feat: FakeBus mirrors the legacy\<-\>ovos.\* namespace migration [\#381](https://github.com/OpenVoiceOS/ovos-utils/pull/381) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.11.2a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.11.2a1) (2026-06-20)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.11.1a1...0.11.2a1)
-
-**Merged pull requests:**
-
-- fix: allow json-database 1.x [\#379](https://github.com/OpenVoiceOS/ovos-utils/pull/379) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.11.1a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.11.1a1) (2026-05-25)
 
