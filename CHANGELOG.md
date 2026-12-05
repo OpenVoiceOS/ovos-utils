@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.13a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.13a1) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.12a1...0.15.13a1)
+
+**Closed issues:**
+
+- FakeBus.remove\_all\_listeners keeps stale dedup registrations [\#493](https://github.com/OpenVoiceOS/ovos-utils/issues/493)
+
+**Merged pull requests:**
+
+- fix: FakeBus.remove\_all\_listeners releases dedup registrations [\#494](https://github.com/OpenVoiceOS/ovos-utils/pull/494) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.12a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.12a1) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.11a1...0.15.12a1)
@@ -370,10 +382,6 @@
 ## [0.12.2a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.12.2a1) (2026-06-27)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.12.1a1...0.12.2a1)
-
-**Merged pull requests:**
-
-- fix: translate mirrored payload onto counterpart topic in FakeBus [\#385](https://github.com/OpenVoiceOS/ovos-utils/pull/385) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.12.1a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.12.1a1) (2026-06-25)
 
