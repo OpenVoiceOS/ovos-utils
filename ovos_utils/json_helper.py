@@ -27,10 +27,10 @@ def nested_delete(base, key_list):
         return base
     d = base
     for key in key_list[:-1]:
-        if key not in base:
+        if not isinstance(d, dict) or key not in d:
             return base
         d = d[key]
-    if key_list[-1] in d:
+    if isinstance(d, dict) and key_list[-1] in d:
         d.pop(key_list[-1])
     return base
 
