@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.12a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.12a1) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.11a1...0.15.12a1)
+
+**Merged pull requests:**
+
+- fix: scoped EventContainer removal, dialog lines that fail to render, log test fixtures [\#491](https://github.com/OpenVoiceOS/ovos-utils/pull/491) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.11a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.11a1) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.10a2...0.15.11a1)
@@ -370,10 +378,6 @@
 ## [0.12.1a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.12.1a1) (2026-06-25)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.12.0a1...0.12.1a1)
-
-**Merged pull requests:**
-
-- fix: raise ovos-spec-tools floor to 0.10.0a1 for NamespaceTranslator [\#383](https://github.com/OpenVoiceOS/ovos-utils/pull/383) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.12.0a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.12.0a1) (2026-06-25)
 
