@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.13a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.13a2) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.13a1...0.15.13a2)
+
+**Merged pull requests:**
+
+- test: make unit tests independent of their order [\#495](https://github.com/OpenVoiceOS/ovos-utils/pull/495) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.13a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.13a1) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.12a1...0.15.13a1)
@@ -374,10 +382,6 @@
 ## [0.13.0a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.0a1) (2026-06-27)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.12.2a1...0.13.0a1)
-
-**Merged pull requests:**
-
-- feat: AsyncFakeBus namespace migration + env/config flag parity [\#387](https://github.com/OpenVoiceOS/ovos-utils/pull/387) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.12.2a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.12.2a1) (2026-06-27)
 
