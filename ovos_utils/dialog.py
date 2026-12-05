@@ -95,14 +95,40 @@ class MustacheDialogRenderer:
         template_functions = self.templates.get(template_name)
 
         if index is None:
-            template_functions = ([t for t in template_functions
-                                   if t not in self.recent_phrases] or
-                                  template_functions)
-            template = random.choice(template_functions)
+            fresh = ([t for t in template_functions
+                      if t not in self.recent_phrases] or template_functions)
+            stale = [t for t in template_functions if t not in fresh]
+            pools = [fresh, stale]
+            pick = random.choice
         else:
-            template = template_functions[index % len(template_functions)]
-        # Replace {key} in line with matching values from context
-        line = template.format(**context)
+            start = index % len(template_functions)
+            pools = [template_functions[start:] + template_functions[:start]]
+
+            def pick(pool):
+                return pool[0]
+
+        # Replace {key} in line with matching values from context. A line
+        # that needs a value the context lacks is dropped; the call fails
+        # only when every line fails.
+        error = None
+        for pool in pools:
+            pool = list(pool)
+            while pool:
+                template = pick(pool)
+                try:
+                    line = template.format(**context)
+                except KeyError as e:
+                    LOG.warning(f"Dropping dialog line of '{template_name}' "
+                                f"with missing slot {e}: {template}")
+                    error = e
+                    pool.remove(template)
+                else:
+                    break
+            else:
+                continue
+            break
+        else:
+            raise error
         line = random.choice(sorted(expand(line)))
 
         # Here's where we keep track of what we've said recently. Remember,

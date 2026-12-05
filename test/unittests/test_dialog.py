@@ -180,12 +180,55 @@ class TestMustacheDialogRenderer(unittest.TestCase):
                 result = r.render("partial")
                 self.assertEqual(result, "VALID LINE")
 
-            # Now test that if second line is picked without context, it raises KeyError
-            with patch("random.choice", side_effect=["Hello {name}", "Hello {name}"]):
-                with self.assertRaises(KeyError):
-                    r.render("partial", context={})
+            # A line that needs a missing slot is dropped and the other
+            # line is used
+            with patch("random.choice",
+                       side_effect=["Hello {name}", "VALID LINE",
+                                    "VALID LINE"]):
+                self.assertEqual(r.render("partial", context={}),
+                                 "VALID LINE")
         finally:
             os.unlink(fname)
+
+    def _renderer(self, name, lines):
+        from ovos_utils.dialog import MustacheDialogRenderer
+        r = MustacheDialogRenderer()
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".dialog",
+                                         delete=False) as f:
+            f.write(lines)
+            fname = f.name
+        self.addCleanup(os.unlink, fname)
+        r.load_template_file(name, fname)
+        return r
+
+    def test_render_drops_line_with_missing_slot(self) -> None:
+        r = self._renderer("two", "Hello {name}\nPlain line\n")
+        for _ in range(50):
+            self.assertEqual(r.render("two", context={}), "Plain line")
+
+    def test_render_with_index_skips_failing_line(self) -> None:
+        r = self._renderer("idx", "Hello {name}\nPlain line\n")
+        for index in (0, 1, 2, 3):
+            self.assertEqual(r.render("idx", context={}, index=index),
+                             "Plain line")
+
+    def test_render_all_lines_missing_slot_raises_key_error(self) -> None:
+        r = self._renderer("bad", "Hello {name}\nBye {other}\n")
+        for index in (None, 0, 1):
+            with self.assertRaises(KeyError):
+                r.render("bad", context={}, index=index)
+
+    def test_render_falls_back_to_recent_line_when_fresh_lines_fail(self) -> None:
+        r = self._renderer("recent", "Hello {name}\nPlain line\nOther {x}\n")
+        r.recent_phrases = ["Plain line"]
+        self.assertEqual(r.render("recent", context={}), "Plain line")
+
+    def test_render_valid_template_unchanged(self) -> None:
+        r = self._renderer("ok", "Hello {name}\nHi {name}\n")
+        seen = {r.render("ok", context={"name": "Ann"}) for _ in range(50)}
+        self.assertEqual(seen, {"Hello Ann", "Hi Ann"})
+        self.assertEqual(r.render("ok", context={"name": "Ann"}, index=1),
+                         "Hi Ann")
 
 
 class TestLoadDialogs(unittest.TestCase):
