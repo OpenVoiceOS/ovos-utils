@@ -150,9 +150,11 @@ class EventContainer:
         """
 
         def once_wrapper(message):
-            # Remove registered one-time handler before invoking,
-            # allowing them to re-schedule themselves.
-            self.remove(name)
+            # The bus drops a one-time listener before it calls it, so only
+            # the bookkeeping is left. This lets handlers re-schedule
+            # themselves.
+            if (name, once_wrapper) in self.events:
+                self.events.remove((name, once_wrapper))
             handler(message)
 
         if handler:
@@ -179,12 +181,8 @@ class EventContainer:
                     self.events.remove((_name, _handler))
                 except ValueError:
                     LOG.error(f'Failed to remove event {name}')
+                self.bus.remove(_name, _handler)
                 removed = True
-
-        # the emitter can hold a wrapper of _handler, which
-        # bus.remove(_name, _handler) does not find: remove by name
-        if removed:
-            self.bus.remove_all_listeners(name)
         return removed
 
     def __iter__(self):

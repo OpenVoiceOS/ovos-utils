@@ -1,6 +1,10 @@
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
+from ovos_bus_client import MessageBusClient
+from ovos_bus_client.message import Message
 from ovos_utils.events import EventContainer
+from ovos_utils.fakebus import FakeBus
 
 
 def example_handler(message):
@@ -53,7 +57,8 @@ class TestEventContainer(unittest.TestCase):
         self.assertTrue(('test2', example_handler) in container.events)
         container.remove('test2')
         self.assertTrue(('test2', example_handler) not in container.events)
-        self.assertTrue(bus.remove_all_listeners.called)
+        bus.remove.assert_called_once_with('test2', example_handler)
+        bus.remove_all_listeners.assert_not_called()
 
     def test_clear(self):
         bus = mock.MagicMock()
@@ -66,3 +71,94 @@ class TestEventContainer(unittest.TestCase):
 
         container.clear()
         self.assertEqual(len(container.events), 0)
+
+
+class _ScopedRemovalMixin:
+    """Removing from one container leaves every other listener in place."""
+
+    def make_bus(self):
+        raise NotImplementedError
+
+    def fire(self, bus, name):
+        raise NotImplementedError
+
+    def setUp(self):
+        self.bus = self.make_bus()
+        self.calls = []
+
+    def handler(self, tag):
+        return lambda message: self.calls.append(tag)
+
+    def test_other_container_keeps_its_handler(self):
+        c1, c2 = EventContainer(self.bus), EventContainer(self.bus)
+        c1.add("topic", self.handler("c1"))
+        c2.add("topic", self.handler("c2"))
+        self.assertTrue(c1.remove("topic"))
+        self.fire(self.bus, "topic")
+        self.assertEqual(self.calls, ["c2"])
+
+    def test_other_container_keeps_its_once_handler(self):
+        c1, c2 = EventContainer(self.bus), EventContainer(self.bus)
+        c1.add("topic", self.handler("c1"), once=True)
+        c2.add("topic", self.handler("c2"), once=True)
+        self.assertTrue(c1.remove("topic"))
+        self.fire(self.bus, "topic")
+        self.assertEqual(self.calls, ["c2"])
+
+    def test_direct_bus_handler_survives(self):
+        container = EventContainer(self.bus)
+        container.add("topic", self.handler("container"))
+        self.bus.on("topic", self.handler("direct"))
+        self.assertTrue(container.remove("topic"))
+        self.fire(self.bus, "topic")
+        self.assertEqual(self.calls, ["direct"])
+
+    def test_clear_is_scoped(self):
+        c1, c2 = EventContainer(self.bus), EventContainer(self.bus)
+        c1.add("topic", self.handler("c1"))
+        c2.add("topic", self.handler("c2"))
+        c1.clear()
+        self.fire(self.bus, "topic")
+        self.assertEqual(self.calls, ["c2"])
+
+    def test_unregistered_topic_returns_false(self):
+        self.assertFalse(EventContainer(self.bus).remove("topic"))
+
+    def test_once_handler_can_add_itself_again(self):
+        container = EventContainer(self.bus)
+        other = EventContainer(self.bus)
+        other.add("topic", self.handler("other"))
+
+        def reschedule(message):
+            self.calls.append("again")
+            if self.calls.count("again") < 2:
+                container.add("topic", reschedule, once=True)
+
+        container.add("topic", reschedule, once=True)
+        self.fire(self.bus, "topic")
+        self.fire(self.bus, "topic")
+        self.fire(self.bus, "topic")
+        self.assertEqual(self.calls.count("again"), 2)
+        self.assertEqual(self.calls.count("other"), 3)
+        self.assertEqual(container.events, [])
+
+
+class TestScopedRemovalFakeBus(_ScopedRemovalMixin, unittest.TestCase):
+    def make_bus(self):
+        return FakeBus()
+
+    def fire(self, bus, name):
+        bus.ee.emit(name, Message(name))
+
+
+class TestScopedRemovalMessageBusClient(_ScopedRemovalMixin, unittest.TestCase):
+    """MessageBusClient registers and removes listeners without a connection."""
+
+    def make_bus(self):
+        return MessageBusClient()
+
+    def fire(self, bus, name):
+        # the client emitter runs handlers on a thread pool
+        bus.emitter.emit(name, Message(name))
+        bus.emitter._executor.shutdown(wait=True)
+        bus.emitter._executor = ThreadPoolExecutor()
