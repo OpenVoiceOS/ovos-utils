@@ -390,6 +390,14 @@ class TestPipInstallOptions:
 class TestPipUninstall:
     """Tests for pip_uninstall method."""
 
+    @pytest.fixture(autouse=True)
+    def constraints_file(self):
+        """The default constraints are a URL: serve them without the network."""
+        response = Mock(text="ovos-core\novos-utils\n")
+        with patch("ovos_utils.skill_installer.requests.get",
+                   return_value=response):
+            yield
+
     def test_returns_false_when_no_packages(self, installer: ServiceInstaller) -> None:
         """pip_uninstall should return False when packages list is empty."""
         result = installer.pip_uninstall([])
