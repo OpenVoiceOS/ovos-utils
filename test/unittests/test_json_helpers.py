@@ -80,6 +80,24 @@ class TestJsonHelpers(unittest.TestCase):
         nested_delete(dct, ["b"])
         self.assertEqual(dct, {"a": 1})
 
+    def test_nested_delete_deep_path(self):
+        dct = {"a": {"b": {"c": 1}}}
+        self.assertEqual(nested_delete(dct, ["a", "b", "c"]),
+                         {"a": {"b": {}}})
+
+    def test_nested_delete_missing_path_is_noop(self):
+        dct = {"a": {"x": 1}, "b": 2}
+        self.assertEqual(nested_delete(dct, ["a", "b", "c"]),
+                         {"a": {"x": 1}, "b": 2})
+        dct = {"x": {"a": 5}}
+        self.assertEqual(nested_delete(dct, ["x", "a", "b"]), {"x": {"a": 5}})
+        self.assertEqual(nested_delete(dct, ["x", "a", "b", "c"]), {"x": {"a": 5}})
+
+    def test_flattened_delete_nested(self):
+        dct = {"a": {"b": {"c": 1, "d": 2}}}
+        self.assertEqual(flattened_delete(dct, "a:b:c"),
+                         {"a": {"b": {"d": 2}}})
+
     def test_compatible_dict(self):
         d0 = {"k2": 2, "k3": [0, 0], "k4": {"not": "yeah"}}
         d1 = {"k": "val", "k2": 1, "k3": [], "k5": None}
