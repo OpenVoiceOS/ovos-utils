@@ -509,7 +509,7 @@ class FakeBus:
 
     def remove(self, msg_type, handler):
         regs = self._dedup_registrations.get(handler)
-        if regs:
+        if regs and any(ev == msg_type for ev, _ in regs):
             for ev, wrapped in [r for r in regs if r[0] == msg_type]:
                 try:
                     self.ee.remove_listener(ev, wrapped)
@@ -715,7 +715,7 @@ class AsyncFakeBus:
 
     def remove(self, msg_type, handler):
         regs = self._dedup_registrations.get(handler)
-        if regs:
+        if regs and any(ev == msg_type for ev, _ in regs):
             for ev, wrapped in [r for r in regs if r[0] == msg_type]:
                 try:
                     self.ee.remove_listener(ev, wrapped)
