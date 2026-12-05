@@ -214,6 +214,13 @@ class TestOVOSLogParser(unittest.TestCase):
         result = OVOSLogParser.parse("some system message\n", last_timestamp=ts)
         self.assertEqual(result.timestamp, ts)
 
+    def test_parse_invalid_line_without_last_timestamp(self) -> None:
+        """parse should leave timestamp as None, not a string, when there is
+        no last_timestamp to fall back to."""
+        from ovos_utils.log_parser import OVOSLogParser
+        result = OVOSLogParser.parse("some system message\n")
+        self.assertIsNone(result.timestamp)
+
     def test_parse_file_valid(self) -> None:
         """parse_file should yield LogLine objects from a valid log file."""
         from ovos_utils.log_parser import OVOSLogParser, LogLine
@@ -280,6 +287,36 @@ class TestOVOSLogParser(unittest.TestCase):
             results = list(OVOSLogParser.parse_file(fname))
             log_lines = [r for r in results if isinstance(r, LogLine)]
             self.assertEqual(len(log_lines), 2)
+        finally:
+            os.unlink(fname)
+
+    def test_parse_file_leading_line_without_timestamp(self) -> None:
+        """A log line that does not match LOG_PATTERN (e.g. it is missing a
+        field) before any timestamped line is seen must not leave a string
+        in LogLine.timestamp, since callers compare it against datetimes."""
+        from ovos_utils.log_parser import OVOSLogParser
+
+        content = (
+            "2024-07-17 21:59:57.530 - common_query.openvoiceos - INFO - "
+            "First run of common_query.openvoiceos\n"
+            "2024-07-17 22:00:01.123 - skills - core.MSM - DEBUG - loaded skill\n"
+        )
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".log", delete=False) as f:
+            f.write(content)
+            fname = f.name
+
+        try:
+            results = list(OVOSLogParser.parse_file(fname))
+            first, second = results
+            self.assertIsNone(first.timestamp)
+            self.assertIsInstance(second.timestamp, datetime)
+            start = datetime(2024, 1, 1)
+            end = datetime.now()
+            # must not raise: comparing None against datetimes previously
+            # raised TypeError because the fallback timestamp was ""
+            filtered = [log for log in results
+                        if log.timestamp is not None and start <= log.timestamp < end]
+            self.assertEqual(len(filtered), 1)
         finally:
             os.unlink(fname)
 
@@ -410,6 +447,87 @@ class TestGetLastLoadTime(unittest.TestCase):
                 result = get_last_load_time()
         self.assertIsInstance(result, datetime)
         self.assertGreater(result, datetime.fromtimestamp(0))
+
+
+class TestOvosLogsCLINoStrayFiles(unittest.TestCase):
+    """Regression test: importing/using the ovos-logs CLI must not create
+    a stray lock file in the current working directory.
+
+    Previously `LOGLOCK = ComboLock("ovos_logs_console_script")` was
+    instantiated at module import time with a bare relative path, which
+    made ComboLock create (and leave behind) an empty file named
+    `ovos_logs_console_script` in whatever directory the process was
+    started from.
+    """
+
+    def test_help_does_not_create_stray_file(self) -> None:
+        import subprocess
+        import sys
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            before = set(os.listdir(tmpdir))
+            subprocess.run(
+                [sys.executable, "-c",
+                 "import sys; sys.argv=['ovos-logs', '--help']; "
+                 "from ovos_utils.log_parser import ovos_logs; "
+                 "ovos_logs()"],
+                cwd=tmpdir,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            after = set(os.listdir(tmpdir))
+        self.assertEqual(before, after,
+                          f"stray files created in cwd: {after - before}")
+
+    def test_importing_log_parser_does_not_create_stray_file(self) -> None:
+        import subprocess
+        import sys
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            before = set(os.listdir(tmpdir))
+            subprocess.run(
+                [sys.executable, "-c", "import ovos_utils.log_parser"],
+                cwd=tmpdir,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            after = set(os.listdir(tmpdir))
+        self.assertEqual(before, after,
+                          f"stray files created in cwd: {after - before}")
+
+
+class TestParseTimeOrder(unittest.TestCase):
+    """parse_time reads dates in the order that the help text shows."""
+
+    def test_ambiguous_date_is_day_first(self) -> None:
+        from ovos_utils.log_parser import parse_time
+        self.assertEqual(parse_time("01-11-2026 00:00"), datetime(2026, 11, 1))
+
+    def test_unambiguous_date(self) -> None:
+        from ovos_utils.log_parser import parse_time
+        self.assertEqual(parse_time("13-11-2026 00:00"), datetime(2026, 11, 13))
+
+    def test_ymd_config_is_year_first(self) -> None:
+        from ovos_utils import log_parser
+        with unittest.mock.patch.object(log_parser, "date_format", "YMD"):
+            self.assertEqual(log_parser.parse_time("2026-01-11 00:00"),
+                             datetime(2026, 1, 11))
+
+
+class TestLogsPathWithoutLogsOption(unittest.TestCase):
+    """-p without -l uses the logs found in that directory."""
+
+    def test_list_uses_logs_found_in_path(self) -> None:
+        from click.testing import CliRunner
+        from ovos_utils.log_parser import ovos_logs
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "skills.log"), "w") as f:
+                f.write("2026-11-27 07:01:15.000 - skills - x:y:2 - ERROR - boom\n")
+            result = CliRunner().invoke(
+                ovos_logs, ["list", "-e", "-s", "2026-11-01 00:00", "-p", tmpdir])
+        self.assertNotIn("Invalid log name", result.output)
+        self.assertIn("boom", result.output)
 
 
 if __name__ == "__main__":

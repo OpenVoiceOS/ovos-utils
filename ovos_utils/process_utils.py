@@ -13,7 +13,6 @@
 
 
 import os
-import sys
 from collections import namedtuple
 from dataclasses import dataclass
 from enum import IntEnum
@@ -55,16 +54,9 @@ class MonotonicEvent(Event):
     """
 
     def wait_timeout(self, timeout):
-        """Handle timeouts in a monotonic way.
+        """Wait until the event is set or ``timeout`` monotonic seconds pass.
 
-        Repeatingly wait as long the event hasn't been set and the
-        monotonic time doesn't indicate a timeout.
-
-        Args:
-            timeout: timeout of wait in seconds
-
-        Returns:
-            True if Event has been set, False if timeout expired
+        Returns True if the event is set.
         """
         result = False
         end_time = monotonic() + timeout
@@ -80,10 +72,8 @@ class MonotonicEvent(Event):
 
     def wait(self, timeout=None):
         if timeout is None:
-            ret = super().wait()
-        else:
-            ret = self.wait_timeout(timeout)
-        return ret
+            return super().wait()
+        return self.wait_timeout(timeout)
 
 
 class ProcessState(IntEnum):
@@ -109,16 +99,11 @@ _STATUS_CALLBACKS = [
     'on_stopping',
 ]
 
-# namedtuple defaults only available on 3.7 and later python versions
-if sys.version_info < (3, 7):
-    StatusCallbackMap = namedtuple('CallbackMap', _STATUS_CALLBACKS)
-    StatusCallbackMap.__new__.__defaults__ = (None,) * 5
-else:
-    StatusCallbackMap = namedtuple(
-        'CallbackMap',
-        _STATUS_CALLBACKS,
-        defaults=(None,) * len(_STATUS_CALLBACKS),
-    )
+StatusCallbackMap = namedtuple(
+    'CallbackMap',
+    _STATUS_CALLBACKS,
+    defaults=(None,) * len(_STATUS_CALLBACKS),
+)
 
 
 class ProcessStatus:
@@ -149,10 +134,6 @@ class ProcessStatus:
 
     def bind(self, bus):
         self.bus = bus
-        self._register_handlers()
-
-    def _register_handlers(self):
-        """Register messagebus handlers for status queries."""
         self.bus.on(f'{self._namespace}.{self.name}.is_alive', self.check_alive)
         self.bus.on(f'{self._namespace}.{self.name}.is_ready', self.check_ready)
 
@@ -160,38 +141,17 @@ class ProcessStatus:
         self.bus.on(f'mycroft.{self.name}.all_loaded', self.check_ready)
 
     def check_alive(self, message=None):
-        """Respond to is_alive status request.
-
-        Args:
-            message: Optional message to respond to, if omitted no message
-                     is sent.
-
-        Returns:
-            bool, True if process is alive.
-        """
+        """Return True if the process is alive; answer ``message`` if given."""
         is_alive = self.state >= ProcessState.ALIVE
-
         if message:
-            status = {'status': is_alive}
-            self.bus.emit(message.response(data=status))
-
+            self.bus.emit(message.response(data={'status': is_alive}))
         return is_alive
 
     def check_ready(self, message=None):
-        """Respond to all_loaded status request.
-
-        Args:
-            message: Optional message to respond to, if omitted no message
-                     is sent.
-
-        Returns:
-            bool, True if process is ready.
-        """
+        """Return True if the process is ready; answer ``message`` if given."""
         is_ready = self.state >= ProcessState.READY
         if message:
-            status = {'status': is_ready}
-            self.bus.emit(message.response(data=status))
-
+            self.bus.emit(message.response(data={'status': is_ready}))
         return is_ready
 
     def set_started(self):
@@ -236,20 +196,8 @@ class Signal:
     provided user functions will be called in LIFO order.
     """
 
-    #
-    # Constructor
-    # Get the previous handler function then set the passed function
-    # as the new handler function for this signal
-
     def __init__(self, sig_value, func):
-        """
-        Create an instance of the signal handler class.
-
-        sig_value:  The ID value of the signal to be captured.
-        func:  User supplied function that will act as the new signal handler.
-        """
-        super(Signal, self).__init__()  # python 3+ 'super().__init__()
-
+        """Install ``func`` as the handler of signal ``sig_value``."""
         from signal import signal, SIG_DFL, default_int_handler, SIG_IGN
 
         self.__sig_value = sig_value
@@ -260,32 +208,18 @@ class Signal:
             SIG_IGN: lambda a, b: None
         }.get(self.__previous_func, self.__previous_func)
 
-    #
-    # Called to handle the passed signal
     def __call__(self, signame, sf):
-        """
-        Allows the instance of this class to be called as a function.
-        When called it runs the user supplied signal handler than
-        checks to see if there is a previously defined handler.  If
-        there is a previously defined handler call it.
-        """
+        """Run the user handler, then the handler it replaced."""
         self.__user_func()
         self.__previous_func(signame, sf)
 
-    #
-    # reset the signal handler
     def __del__(self):
-        """
-        Class destructor.  Called during garbage collection.
-        Resets the signal handler to the previous function.
-        """
-
+        """Restore the handler this instance replaced."""
         from signal import signal
         signal(self.__sig_value, self.__previous_func)
 
 
-class PIDLock:  # python 3+ 'class Lock'
-
+class PIDLock:
     """
     Create and maintains the PID lock file for this application process.
     The PID lock file is located in /tmp/mycroft/*.pid.  If another process
@@ -305,30 +239,17 @@ class PIDLock:  # python 3+ 'class Lock'
             base_dir = "mycroft"
         cls.DIRECTORY = cls.DIRECTORY or get_temp_path(base_dir)
 
-    #
-    # Class constants
     DIRECTORY = None
     FILE = '/{}.pid'
 
-    #
-    # Constructor
     def __init__(self, service):
-        """
-        Builds the instance of this object.  Holds the lock until the
-        object is garbage collected.
-
-        service: Text string.  The name of the service application
-        to be locked (ie: skills, voice)
-        """
+        """Lock the service named ``service`` (ie: skills, voice)."""
         PIDLock.init()
-        super(PIDLock, self).__init__()  # python 3+ 'super().__init__()'
-        self.__pid = os.getpid()  # PID of this application
+        self.__pid = os.getpid()
         self.path = PIDLock.DIRECTORY + PIDLock.FILE.format(service)
-        self.set_handlers()  # set signal handlers
+        self.set_handlers()
         self.create()
 
-    #
-    # Reset the signal handlers to the 'delete' function
     def set_handlers(self):
         """
         Trap both SIGINT and SIGTERM to gracefully clean up PID files
@@ -337,18 +258,8 @@ class PIDLock:  # python 3+ 'class Lock'
         self.__handlers = {SIGINT: Signal(SIGINT, self.delete),
                            SIGTERM: Signal(SIGTERM, self.delete)}
 
-    #
-    # Check to see if the PID already exists
-    #  If it does exits perform several things:
-    #    Stop the current process
-    #    Delete the exiting file
     def exists(self):
-        """
-        Check if the PID lock file exists.  If it does
-        then send a SIGKILL signal to the process defined by the value
-        in the lock file.  Catch the keyboard interrupt exception to
-        prevent propagation if stopped by use of Ctrl-C.
-        """
+        """Send SIGKILL to the process named in the lock file, if any."""
         if not os.path.isfile(self.path):
             return
         with open(self.path, 'r') as L:
@@ -358,39 +269,21 @@ class PIDLock:  # python 3+ 'class Lock'
             except Exception as e:
                 LOG.error(f"Failed to kill PID {L}: {e}")
 
-    #
-    # Create a lock file for this server process
     def touch(self):
-        """
-        If needed, create the '/tmp/mycroft' directory than open the
-        lock file for writing and store the current process ID (PID)
-        as text.
-        """
+        """Write the PID of this process to the lock file."""
         os.makedirs(PIDLock.DIRECTORY, exist_ok=True)
         with open(self.path, 'w') as L:
             L.write('{}'.format(self.__pid))
 
-    #
-    # Create the PID file
     def create(self):
-        """
-        Checks to see if a lock file for this service already exists,
-        if so have it killed.  In either case write the process ID of
-        the current service process to to the existing or newly created
-        lock file in /tmp/mycroft/
-        """
-        self.exists()  # check for current running process
+        """Kill the process that holds the lock, then take the lock."""
+        self.exists()
         self.touch()
 
-    #
-    # Delete the PID file - but only if it has not been overwritten
-    # by a duplicate service application
     def delete(self, *args):
-        """
-        If the PID lock file contains the PID of this process delete it.
+        """Delete the lock file if it holds the PID of this process.
 
-        *args: Ignored.  Required as this fuction is called as a signel
-        handler.
+        ``args`` are ignored: this method is a signal handler.
         """
         try:
             with open(self.path, 'r') as L:
