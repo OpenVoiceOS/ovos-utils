@@ -121,26 +121,6 @@ class _ScopedRemovalMixin:
         self.fire(self.bus, "topic")
         self.assertEqual(self.calls, ["c2"])
 
-    def leak_check(self, first, second):
-        container = EventContainer(self.bus)
-        handler = self.handler("h")
-        container.add(first, handler)
-        container.add(second, handler)
-        self.assertTrue(container.remove("plain.topic"))
-        self.fire(self.bus, "plain.topic")
-        self.assertEqual(self.calls, [])
-        self.fire(self.bus, "recognizer_loop:utterance")
-        self.assertEqual(self.calls, ["h"])
-        self.assertTrue(container.remove("recognizer_loop:utterance"))
-        self.fire(self.bus, "recognizer_loop:utterance")
-        self.assertEqual(self.calls, ["h"])
-
-    def test_one_handler_on_migrated_then_plain_topic(self):
-        self.leak_check("recognizer_loop:utterance", "plain.topic")
-
-    def test_one_handler_on_plain_then_migrated_topic(self):
-        self.leak_check("plain.topic", "recognizer_loop:utterance")
-
     def test_unregistered_topic_returns_false(self):
         self.assertFalse(EventContainer(self.bus).remove("topic"))
 
@@ -163,7 +143,32 @@ class _ScopedRemovalMixin:
         self.assertEqual(container.events, [])
 
 
-class TestScopedRemovalFakeBus(_ScopedRemovalMixin, unittest.TestCase):
+class _MigratedTopicRemovalMixin:
+    """One handler on a migrated and on a plain topic: removal is per topic."""
+
+    def leak_check(self, first, second):
+        container = EventContainer(self.bus)
+        handler = self.handler("h")
+        container.add(first, handler)
+        container.add(second, handler)
+        self.assertTrue(container.remove("plain.topic"))
+        self.fire(self.bus, "plain.topic")
+        self.assertEqual(self.calls, [])
+        self.fire(self.bus, "recognizer_loop:utterance")
+        self.assertEqual(self.calls, ["h"])
+        self.assertTrue(container.remove("recognizer_loop:utterance"))
+        self.fire(self.bus, "recognizer_loop:utterance")
+        self.assertEqual(self.calls, ["h"])
+
+    def test_one_handler_on_migrated_then_plain_topic(self):
+        self.leak_check("recognizer_loop:utterance", "plain.topic")
+
+    def test_one_handler_on_plain_then_migrated_topic(self):
+        self.leak_check("plain.topic", "recognizer_loop:utterance")
+
+
+class TestScopedRemovalFakeBus(_MigratedTopicRemovalMixin,
+                               _ScopedRemovalMixin, unittest.TestCase):
     def make_bus(self):
         return FakeBus()
 
@@ -187,14 +192,3 @@ class TestScopedRemovalMessageBusClient(_ScopedRemovalMixin, unittest.TestCase):
         bus.emitter.emit(name, Message(name))
         bus.emitter._executor.shutdown(wait=True)
         bus.emitter._executor = ThreadPoolExecutor()
-
-    # ovos-bus-client MessageBusClient.remove dedup fall-through: a handler
-    # registered on a migrated topic and a plain topic keeps its plain-topic
-    # listener when removed from the plain topic.
-    @unittest.expectedFailure
-    def test_one_handler_on_migrated_then_plain_topic(self):
-        super().test_one_handler_on_migrated_then_plain_topic()
-
-    @unittest.expectedFailure
-    def test_one_handler_on_plain_then_migrated_topic(self):
-        super().test_one_handler_on_plain_then_migrated_topic()
