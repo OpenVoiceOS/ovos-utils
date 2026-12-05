@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.10a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.10a2) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.10a1...0.15.10a2)
+
+**Merged pull requests:**
+
+- refactor: simplify ovos\_utils for the reader and cut work in hot paths [\#485](https://github.com/OpenVoiceOS/ovos-utils/pull/485) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.10a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.10a1) (2026-12-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.9a1...0.15.10a1)
@@ -374,10 +382,6 @@
 ## [0.11.1a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.11.1a1) (2026-05-25)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.11.0a1...0.11.1a1)
-
-**Merged pull requests:**
-
-- fix: standardize\_lang\_tag macro=True preserves region \(restore langcodes semantics\) [\#377](https://github.com/OpenVoiceOS/ovos-utils/pull/377) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.11.0a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.11.0a1) (2026-05-25)
 
