@@ -97,12 +97,18 @@ class MustacheDialogRenderer:
         if index is None:
             fresh = ([t for t in template_functions
                       if t not in self.recent_phrases] or template_functions)
-            stale = [t for t in template_functions if t not in fresh]
-            pools = [fresh, stale]
+
+            def pools():
+                yield fresh
+                yield [t for t in template_functions if t not in fresh]
+
             pick = random.choice
         else:
             start = index % len(template_functions)
-            pools = [template_functions[start:] + template_functions[:start]]
+            rotation = template_functions[start:] + template_functions[:start]
+
+            def pools():
+                yield rotation
 
             def pick(pool):
                 return pool[0]
@@ -111,7 +117,7 @@ class MustacheDialogRenderer:
         # that needs a value the context lacks is dropped; the call fails
         # only when every line fails.
         error = None
-        for pool in pools:
+        for pool in pools():
             pool = list(pool)
             while pool:
                 template = pick(pool)
@@ -128,7 +134,7 @@ class MustacheDialogRenderer:
                 continue
             break
         else:
-            raise error
+            raise error or IndexError("no dialog lines to render")
         line = random.choice(sorted(expand(line)))
 
         # Here's where we keep track of what we've said recently. Remember,

@@ -223,6 +223,13 @@ class TestMustacheDialogRenderer(unittest.TestCase):
         r.recent_phrases = ["Plain line"]
         self.assertEqual(r.render("recent", context={}), "Plain line")
 
+    def test_render_empty_template_list_raises_index_error(self) -> None:
+        from ovos_utils.dialog import MustacheDialogRenderer
+        r = MustacheDialogRenderer()
+        r.templates["empty"] = []
+        with self.assertRaises(IndexError):
+            r.render("empty")
+
     def test_render_valid_template_unchanged(self) -> None:
         r = self._renderer("ok", "Hello {name}\nHi {name}\n")
         seen = {r.render("ok", context={"name": "Ann"}) for _ in range(50)}
