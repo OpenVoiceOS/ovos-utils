@@ -1,7 +1,7 @@
 # Prerelease quirks
 <!-- agent-hint
 covers: the behaviours of a dev alpha that differ from the last stable release, and what to do about each one
-source: pyproject.toml, ovos_utils/fakebus.py, ovos_utils/prometheus.py, ovos_utils/file_utils.py
+source: pyproject.toml, ovos_utils/fakebus.py, ovos_utils/prometheus.py, ovos_utils/file_utils.py, ovos_utils/__init__.py, ovos_utils/dialog.py, ovos_utils/ocp.py, ovos_utils/system.py, ovos_utils/xdg_utils.py
 generated: no
 verify: python3 docs/check_page.py docs/prerelease-quirks.md && grep -q '"rich>=13.7"' pyproject.toml && grep -v '^verify:' docs/prerelease-quirks.md | grep -qF '`rich>=13.7`'
 see: index.md
@@ -27,6 +27,30 @@ This page lists the behaviours of a `dev` alpha that differ from the last stable
 
 - A `FileEventHandler` fires only for changes to its own file.
 - `FileWatcher` accepts a path that does not exist yet. It starts to watch when the file appears.
+
+## Removed names
+
+A `dev` alpha does not have the names in this block. An import of one of them raises `ImportError`.
+
+```text
+ovos_utils.datestr2ts
+ovos_utils.threaded_timeout
+ovos_utils.dialog.get_dialog
+ovos_utils.ocp.available_extractors
+ovos_utils.system: ntp_sync, system_shutdown, system_reboot, ssh_enable, ssh_disable, restart_mycroft_service
+ovos_utils.xdg_utils: XDG_CONFIG_DIRS, XDG_CONFIG_HOME, XDG_DATA_DIRS, XDG_DATA_HOME, XDG_RUNTIME_DIR
+AsyncFakeBus: create_client, run_forever, run_in_thread
+```
+
+- Import `threaded_timeout` from `ovos_utils.thread_utils`.
+- For a dialog lookup, use `render` or `DialogRenderer` from `ovos-spec-tools`.
+- For the list of stream extractors, use the function of the same name in `ovos-plugin-manager`.
+- For a shutdown, a reboot, a clock sync or an SSH switch, send the bus messages of `ovos-PHAL-plugin-system`.
+- For an XDG path, call the function with the lower-case name, for example `xdg_data_home()`.
+- For a date string, use `datetime.datetime.strptime()`.
+- `AsyncFakeBus` needs only `await bus.connect()`.
+
+`resolve_ovos_resource_file` does not search the `res` folder of a `mycroft` package.
 
 ## Metrics
 

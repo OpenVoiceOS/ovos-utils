@@ -180,23 +180,6 @@ class TestAsyncFakeBusWaitForResponse(unittest.TestCase):
         self.assertIsNone(_run(scenario()))
 
 
-class TestAsyncFakeBusCompatShims(unittest.TestCase):
-    def test_create_client_returns_self(self):
-        bus = AsyncFakeBus()
-        self.assertIs(bus.create_client(), bus)
-
-    def test_run_forever_flips_started_running(self):
-        bus = AsyncFakeBus()
-        bus.started_running = False
-        bus.run_forever()
-        self.assertTrue(bus.started_running)
-
-    def test_run_in_thread_alias(self):
-        bus = AsyncFakeBus()
-        bus.started_running = False
-        bus.run_in_thread()
-        self.assertTrue(bus.started_running)
-
 
 class TestAsyncFakeBusNamespaceMigration(unittest.TestCase):
     """AsyncFakeBus mirrors FakeBus / MessageBusClient namespace migration."""

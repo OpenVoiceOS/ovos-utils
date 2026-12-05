@@ -50,11 +50,6 @@ __all__ = [
     "xdg_runtime_dir",
     "xdg_state_home",
     "XDG_CACHE_HOME",
-    "XDG_CONFIG_DIRS",
-    "XDG_CONFIG_HOME",
-    "XDG_DATA_DIRS",
-    "XDG_DATA_HOME",
-    "XDG_RUNTIME_DIR",
 ]
 
 
@@ -165,10 +160,5 @@ def xdg_state_home() -> Path:
     return _path_from_env("XDG_STATE_HOME", Path.home() / ".local" / "state")
 
 
-# The following variables are deprecated, but remain for backward compatibility.
+# Evaluated once at import; it does not follow later changes to the environment.
 XDG_CACHE_HOME = xdg_cache_home()
-XDG_CONFIG_DIRS = xdg_config_dirs()
-XDG_CONFIG_HOME = xdg_config_home()
-XDG_DATA_DIRS = xdg_data_dirs()
-XDG_DATA_HOME = xdg_data_home()
-XDG_RUNTIME_DIR = xdg_runtime_dir()

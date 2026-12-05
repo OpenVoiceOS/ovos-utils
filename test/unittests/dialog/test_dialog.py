@@ -20,16 +20,13 @@ import random
 
 import pytest
 
-from ovos_utils.dialog import MustacheDialogRenderer, load_dialogs, get_dialog
+from ovos_utils.dialog import MustacheDialogRenderer, load_dialogs
 
 # ovos_utils.dialog is a deprecated shim; this module deliberately keeps
 # exercising it for coverage, filtered per-module rather than dropped.
 pytestmark = [
     pytest.mark.filterwarnings(
         "ignore:MustacheDialogRenderer is deprecated; use the OVOS-INTENT-2:DeprecationWarning"
-    ),
-    pytest.mark.filterwarnings(
-        "ignore:get_dialog is deprecated; use the OVOS-INTENT-2:DeprecationWarning"
     ),
     pytest.mark.filterwarnings(
         "ignore:load_dialogs is deprecated; use 'ovos_spec_tools.LocaleResources':DeprecationWarning"
