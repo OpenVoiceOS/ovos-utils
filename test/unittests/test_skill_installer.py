@@ -17,9 +17,10 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch, call
 
 import pytest
+import requests
 
 from ovos_bus_client import Message
-from ovos_utils.skill_installer import InstallError, ServiceInstaller
+from ovos_utils.skill_installer import REQUEST_TIMEOUT, InstallError, ServiceInstaller
 
 
 # ---------------------------------------------------------------------------
@@ -275,6 +276,13 @@ class TestValidateConstraints:
         with patch("ovos_utils.skill_installer.requests.head", return_value=resp):
             assert ServiceInstaller.validate_constraints("http://example.com/c.txt") is True
 
+    def test_head_request_has_timeout(self) -> None:
+        resp = MagicMock()
+        resp.status_code = 200
+        with patch("ovos_utils.skill_installer.requests.head", return_value=resp) as head:
+            ServiceInstaller.validate_constraints("http://example.com/c.txt")
+        assert head.call_args.kwargs["timeout"] == REQUEST_TIMEOUT
+
     def test_returns_false_for_bad_url(self) -> None:
         resp = MagicMock()
         resp.status_code = 404
@@ -393,7 +401,7 @@ class TestPipUninstall:
     @pytest.fixture(autouse=True)
     def constraints_file(self):
         """The default constraints are a URL: serve them without the network."""
-        response = Mock(text="ovos-core\novos-utils\n")
+        response = Mock(status_code=200, text="ovos-core\novos-utils\n")
         with patch("ovos_utils.skill_installer.requests.get",
                    return_value=response):
             yield
@@ -474,11 +482,35 @@ class TestPipUninstall:
             patch("ovos_utils.skill_installer.requests.get") as mock_get,
             patch("ovos_utils.skill_installer.Popen", return_value=proc_mock),
         ):
+            mock_get.return_value.status_code = 200
             mock_get.return_value.text = "some-package==1.0\n"
             result = inst.pip_uninstall(["custom-pkg"],
                                         constraints="http://example.com/c.txt")
         assert result is True
         mock_get.assert_called_once()
+        assert mock_get.call_args.kwargs["timeout"] == REQUEST_TIMEOUT
+
+    @pytest.mark.parametrize("failure", [
+        {"side_effect": requests.exceptions.ConnectionError("unreachable")},
+        {"side_effect": requests.exceptions.Timeout("stalled")},
+        {"return_value": Mock(status_code=404, text="404: Not Found")},
+        {"return_value": Mock(status_code=500, text="")},
+    ], ids=["connection-error", "timeout", "404", "500"])
+    def test_constraints_fetch_failure_is_a_failed_uninstall(
+            self, bus: FakeBus, failure) -> None:
+        """A failed fetch must not leave the protected list empty."""
+        inst = ServiceInstaller(bus, "svc", config={"allow_pip": True})
+        with (
+            patch.object(ServiceInstaller, "validate_constraints", return_value=True),
+            patch("ovos_utils.skill_installer.requests.get", **failure),
+            patch("ovos_utils.skill_installer.Popen") as popen,
+        ):
+            result = inst.pip_uninstall(["ovos-core"],
+                                        constraints="http://example.com/c.txt")
+        assert result is False
+        popen.assert_not_called()
+        assert bus.last_type() == "mycroft.audio.play_sound"
+        assert bus.last_data() == {"uri": "snd/error.mp3"}
 
     def test_reads_constraints_from_file(self, bus: FakeBus, tmp_path) -> None:
         """pip_uninstall should read constraints from a local file."""

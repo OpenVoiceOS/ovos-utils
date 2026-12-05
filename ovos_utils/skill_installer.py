@@ -61,6 +61,8 @@ from ovos_bus_client import Message
 from ovos_config.config import Configuration
 from ovos_utils.log import LOG
 
+REQUEST_TIMEOUT = 10  # seconds, for every HTTP call
+
 try:
     from packaging.requirements import Requirement
     from packaging.utils import canonicalize_name
@@ -256,7 +258,7 @@ class ServiceInstaller:
         if constraints.startswith("http"):
             LOG.debug(f"Constraints url: {constraints}")
             try:
-                response = requests.head(constraints)
+                response = requests.head(constraints, timeout=REQUEST_TIMEOUT)
                 if response.status_code != 200:
                     LOG.error(
                         f"Remote constraints file not accessible: {response.status_code}"
@@ -372,7 +374,21 @@ class ServiceInstaller:
 
         # Resolve protected package list from constraints.
         if constraints.startswith("http"):
-            cpkgs = requests.get(constraints).text.split("\n")
+            # The constraints list is the protected list: a failed fetch must
+            # never leave it empty.
+            try:
+                response = requests.get(constraints, timeout=REQUEST_TIMEOUT)
+            except requests.RequestException as e:
+                LOG.error(f"Error fetching remote constraints: {e}")
+                self.play_error_sound()
+                return False
+            if response.status_code != 200:
+                LOG.error(
+                    f"Remote constraints file not accessible: {response.status_code}"
+                )
+                self.play_error_sound()
+                return False
+            cpkgs = response.text.split("\n")
         elif exists(constraints):
             with open(constraints) as fh:
                 cpkgs = fh.read().split("\n")
