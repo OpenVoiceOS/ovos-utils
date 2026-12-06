@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.14a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.14a1) (2026-12-06)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.13a2...0.15.14a1)
+
+**Closed issues:**
+
+- pip\_uninstall raises ConnectionError and has no timeout on the constraints fetch [\#497](https://github.com/OpenVoiceOS/ovos-utils/issues/497)
+
+**Merged pull requests:**
+
+- fix: constraints fetch failures in pip\_uninstall, FakeBus registry iteration under threads [\#499](https://github.com/OpenVoiceOS/ovos-utils/pull/499) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.13a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.13a2) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.13a1...0.15.13a2)
@@ -367,17 +379,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.1a1...0.13.2a1)
 
-**Merged pull requests:**
-
-- fix: drop deprecated make\_default from FakeBus default-session sync [\#389](https://github.com/OpenVoiceOS/ovos-utils/pull/389) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.13.1a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.1a1) (2026-06-29)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.0a1...0.13.1a1)
-
-**Merged pull requests:**
-
-- fix: target a real shape-changing pair in namespace-migration tests [\#390](https://github.com/OpenVoiceOS/ovos-utils/pull/390) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.13.0a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.0a1) (2026-06-27)
 
