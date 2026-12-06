@@ -93,12 +93,22 @@ class TestRegistration:
 class TestAudioFeedback:
     def test_play_error_sound_default(self, installer: ServiceInstaller, bus: FakeBus) -> None:
         installer.play_error_sound()
-        assert bus.last_type() == "mycroft.audio.play_sound"
+        assert bus.last_type() == "ovos.audio.play_sound"
         assert bus.last_data() == {"uri": "snd/error.mp3"}
+
+    def test_sound_reaches_listeners_on_both_spellings(self) -> None:
+        from ovos_utils.fakebus import FakeBus as BridgedBus
+        bridged = BridgedBus()
+        seen = []
+        bridged.on("mycroft.audio.play_sound", lambda m: seen.append(("legacy", m.data)))
+        bridged.on("ovos.audio.play_sound", lambda m: seen.append(("spec", m.data)))
+        ServiceInstaller(bridged, "svc", config={}).play_error_sound()
+        assert sorted(seen) == [("legacy", {"uri": "snd/error.mp3"}),
+                                ("spec", {"uri": "snd/error.mp3"})]
 
     def test_play_success_sound_default(self, installer: ServiceInstaller, bus: FakeBus) -> None:
         installer.play_success_sound()
-        assert bus.last_type() == "mycroft.audio.play_sound"
+        assert bus.last_type() == "ovos.audio.play_sound"
         assert bus.last_data() == {"uri": "snd/acknowledge.mp3"}
 
     def test_play_error_sound_custom(self, bus: FakeBus) -> None:
@@ -509,7 +519,7 @@ class TestPipUninstall:
                                         constraints="http://example.com/c.txt")
         assert result is False
         popen.assert_not_called()
-        assert bus.last_type() == "mycroft.audio.play_sound"
+        assert bus.last_type() == "ovos.audio.play_sound"
         assert bus.last_data() == {"uri": "snd/error.mp3"}
 
     @pytest.mark.parametrize("body", [
