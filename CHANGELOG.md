@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.16a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.16a2) (2026-12-06)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.16a1...0.15.16a2)
+
+**Merged pull requests:**
+
+- refactor: the installer sounds use the spec topic name [\#505](https://github.com/OpenVoiceOS/ovos-utils/pull/505) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.16a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.16a1) (2026-12-06)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.15a1...0.15.16a1)
@@ -378,10 +386,6 @@
 ## [0.13.4a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.4a1) (2026-07-02)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.3a1...0.13.4a1)
-
-**Merged pull requests:**
-
-- fix: FakeBus folds the message session BEFORE handlers, not after [\#396](https://github.com/OpenVoiceOS/ovos-utils/pull/396) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.13.3a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.3a1) (2026-06-29)
 
