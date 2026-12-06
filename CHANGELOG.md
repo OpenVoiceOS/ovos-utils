@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.16a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.16a1) (2026-12-06)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.15a1...0.15.16a1)
+
+**Merged pull requests:**
+
+- fix: MediaEntry.length is in milliseconds [\#503](https://github.com/OpenVoiceOS/ovos-utils/pull/503) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.15a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.15a1) (2026-12-06)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.14a1...0.15.15a1)
