@@ -49,6 +49,7 @@ GGWave opcodes (audio-QR)
 ``RMSPIP:<service>:<pkg>``  → targeted uninstall from one service
 """
 import enum
+import re
 import shutil
 import sys
 from os.path import exists
@@ -62,6 +63,11 @@ from ovos_config.config import Configuration
 from ovos_utils.log import LOG
 
 REQUEST_TIMEOUT = 10  # seconds, for every HTTP call
+
+# name, optional extras, then a version spec, a marker, a direct reference or nothing
+_REQUIREMENT_LINE = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9._-]*\s*(?:\[[^\]]*\])?\s*(?:[<>=!~;@(].*)?"
+)
 
 try:
     from packaging.requirements import Requirement
@@ -123,6 +129,24 @@ class ServiceInstaller:
         return pkg.split("~")[0].split("<")[0].split(">")[0].split("=")[0] \
             .split("[")[0].split("!")[0].split(";")[0].strip() \
             .replace("_", "-").lower()
+
+    @staticmethod
+    def _is_constraints_text(lines: List[str]) -> bool:
+        """True when every line is blank, a comment, a pip option or a
+        requirement, and at least one line is a requirement.
+
+        A 200 answer from a captive portal, an empty body or a file of
+        comments would otherwise give an empty protected list.
+        """
+        has_requirement = False
+        for raw in lines:
+            line = re.split(r"(?:^|\s)#", raw, maxsplit=1)[0].strip()
+            if not line or line.startswith("-"):
+                continue
+            if not _REQUIREMENT_LINE.fullmatch(line):
+                return False
+            has_requirement = True
+        return has_requirement
 
     def __init__(
         self,
@@ -401,6 +425,14 @@ class ServiceInstaller:
                 "ovos-bus-client",
                 "ovos-workshop",
             ]
+
+        if not self._is_constraints_text(cpkgs):
+            LOG.error(
+                "Constraints text is not a constraints file or lists no "
+                "requirement: the protected packages are unknown"
+            )
+            self.play_error_sound()
+            return False
 
         cpkgs = [
             self._get_canonical_name(p)

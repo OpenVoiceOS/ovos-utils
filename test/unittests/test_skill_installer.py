@@ -512,6 +512,105 @@ class TestPipUninstall:
         assert bus.last_type() == "mycroft.audio.play_sound"
         assert bus.last_data() == {"uri": "snd/error.mp3"}
 
+    @pytest.mark.parametrize("body", [
+        "",
+        "\n\n  \n",
+        "# only comments\n# ovos-core\n",
+        "--index-url http://example.invalid/simple\n",
+        "<html><body>Sign in to the network</body></html>",
+        "<!DOCTYPE html>\n<html>\n<head><title>Portal</title></head>\n</html>\n",
+        "Not Found",
+        "404: Not Found",
+        "ovos-core>=2.1.0\n<html>\n",
+    ])
+    def test_a_200_body_that_is_not_a_constraints_file_is_refused(
+            self, bus: FakeBus, body) -> None:
+        """An empty or foreign body must not become an empty protected list."""
+        inst = ServiceInstaller(bus, "svc", config={"allow_pip": True})
+        with (
+            patch.object(ServiceInstaller, "validate_constraints", return_value=True),
+            patch("ovos_utils.skill_installer.requests.get",
+                  return_value=Mock(status_code=200, text=body)),
+            patch("ovos_utils.skill_installer.Popen") as popen,
+        ):
+            result = inst.pip_uninstall(["ovos-core"],
+                                        constraints="http://example.com/c.txt")
+        assert result is False
+        popen.assert_not_called()
+        assert bus.last_data() == {"uri": "snd/error.mp3"}
+
+    @pytest.mark.parametrize("body", ["", "# nothing here\n",
+                                      "--extra-index-url http://example.invalid\n"])
+    def test_a_local_file_with_no_requirement_line_is_refused(
+            self, bus: FakeBus, tmp_path, body) -> None:
+        inst = ServiceInstaller(bus, "svc", config={"allow_pip": True})
+        constraints_file = tmp_path / "constraints.txt"
+        constraints_file.write_text(body)
+        with patch("ovos_utils.skill_installer.Popen") as popen:
+            result = inst.pip_uninstall(["custom-pkg"],
+                                        constraints=str(constraints_file))
+        assert result is False
+        popen.assert_not_called()
+        assert bus.last_data() == {"uri": "snd/error.mp3"}
+
+    VALID_CONSTRAINTS = (
+        "# pins for the stable channel\n"
+        "\n"
+        "ovos-core>=2.1.0,<3.0.0\n"
+        "ovos-utils==0.9.1  # inline comment\n"
+        "ovos-plugin-manager[extra]>=1.0\n"
+        "ovos-tts-plugin-demo>=0.7.1,<1.0.0;python_version<\"3.14\"\n"
+        "ovos-ww-plugin-demo>=0.4.1 ; python_version < '3.12'\n"
+        "--extra-index-url https://example.invalid/simple\n"
+        "-c other.txt\n"
+        "Some_Other.Package~=2.0\n"
+        "pkg @ https://example.invalid/pkg-1.0-py3-none-any.whl\n"
+    )
+
+    def test_a_valid_file_with_comments_and_markers_protects_its_packages(
+            self, bus: FakeBus) -> None:
+        inst = ServiceInstaller(bus, "svc", config={"allow_pip": True})
+        with (
+            patch.object(ServiceInstaller, "validate_constraints", return_value=True),
+            patch("ovos_utils.skill_installer.requests.get",
+                  return_value=Mock(status_code=200, text=self.VALID_CONSTRAINTS)),
+            patch("ovos_utils.skill_installer.Popen") as popen,
+        ):
+            refused = [inst.pip_uninstall([name], constraints="http://example.com/c.txt")
+                       for name in ("ovos-core", "ovos-tts-plugin-demo",
+                                    "ovos-ww-plugin-demo", "some-other-package")]
+        assert refused == [False] * 4
+        popen.assert_not_called()
+
+    def test_a_valid_file_lets_an_unlisted_package_go(self, bus: FakeBus) -> None:
+        inst = ServiceInstaller(bus, "svc", config={"allow_pip": True})
+        proc_mock = MagicMock()
+        proc_mock.wait.return_value = 0
+        with (
+            patch.object(ServiceInstaller, "validate_constraints", return_value=True),
+            patch("ovos_utils.skill_installer.requests.get",
+                  return_value=Mock(status_code=200, text=self.VALID_CONSTRAINTS)),
+            patch("ovos_utils.skill_installer.Popen", return_value=proc_mock) as popen,
+        ):
+            result = inst.pip_uninstall(["custom-pkg"],
+                                        constraints="http://example.com/c.txt")
+        assert result is True
+        popen.assert_called_once()
+
+    def test_the_built_in_protected_list_is_used_for_a_missing_path(
+            self, bus: FakeBus) -> None:
+        inst = ServiceInstaller(bus, "svc", config={"allow_pip": True})
+        proc_mock = MagicMock()
+        proc_mock.wait.return_value = 0
+        with (
+            patch.object(ServiceInstaller, "validate_constraints", return_value=True),
+            patch("ovos_utils.skill_installer.Popen", return_value=proc_mock) as popen,
+        ):
+            refused = inst.pip_uninstall(["ovos-workshop"], constraints="not/a/real/path")
+            allowed = inst.pip_uninstall(["custom-pkg"], constraints="not/a/real/path")
+        assert (refused, allowed) == (False, True)
+        popen.assert_called_once()
+
     def test_reads_constraints_from_file(self, bus: FakeBus, tmp_path) -> None:
         """pip_uninstall should read constraints from a local file."""
         inst = ServiceInstaller(bus, "svc", config={"allow_pip": True})
