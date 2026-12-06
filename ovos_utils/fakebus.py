@@ -146,7 +146,7 @@ class FakeBus:
             # re-registering it re-adds the SAME closure pyee already knows,
             # restoring the original idempotent-registration behaviour.
             existing = self._dedup_registrations.get(handler, [])
-            for ev, wrapped in existing:
+            for ev, wrapped in list(existing):
                 if ev == msg_type:
                     self.ee.on(msg_type, wrapped)
                     return
@@ -208,8 +208,8 @@ class FakeBus:
         if counterpart is None:
             return
         pair_key = frozenset({msg_type, counterpart})
-        for regs in self._dedup_registrations.values():
-            if any(ev in pair_key for ev, _ in regs):
+        for regs in list(self._dedup_registrations.values()):
+            if any(ev in pair_key for ev, _ in list(regs)):
                 return
         self._intent_pair_guards.pop(pair_key, None)
 
@@ -221,7 +221,7 @@ class FakeBus:
         guard = self._mirror_guard_for(msg_type, handler)
         if guard is not None:
             existing = self._dedup_registrations.get(handler, [])
-            for ev, wrapped in existing:
+            for ev, wrapped in list(existing):
                 if ev == msg_type:
                     # A once() re-registration of a still-pending (msg_type,
                     # handler) pair reuses the SAME wrapper pyee already
@@ -509,13 +509,16 @@ class FakeBus:
 
     def remove(self, msg_type, handler):
         regs = self._dedup_registrations.get(handler)
-        if regs and any(ev == msg_type for ev, _ in regs):
-            for ev, wrapped in [r for r in regs if r[0] == msg_type]:
+        if regs and any(ev == msg_type for ev, _ in list(regs)):
+            for ev, wrapped in [r for r in list(regs) if r[0] == msg_type]:
                 try:
                     self.ee.remove_listener(ev, wrapped)
                 except Exception:
                     pass
-                regs.remove((ev, wrapped))
+                try:
+                    regs.remove((ev, wrapped))
+                except ValueError:  # another thread removed it first
+                    pass
             if not regs:
                 self._dedup_registrations.pop(handler, None)
                 self._handler_guards.pop(handler, None)
@@ -529,7 +532,7 @@ class FakeBus:
     def remove_all_listeners(self, event_name):
         self.ee.remove_all_listeners(event_name)
         for handler, regs in list(self._dedup_registrations.items()):
-            for ev, wrapped in [r for r in regs if r[0] == event_name]:
+            for ev, wrapped in [r for r in list(regs) if r[0] == event_name]:
                 self._forget_dedup_entry(handler, ev, wrapped)
 
     def create_client(self):
@@ -695,7 +698,7 @@ class AsyncFakeBus:
             # registration instead of minting a new closure -- see the
             # matching comment in FakeBus.on for why.
             existing = self._dedup_registrations.get(handler, [])
-            for ev, wrapped in existing:
+            for ev, wrapped in list(existing):
                 if ev == msg_type:
                     self.ee.on(msg_type, wrapped)
                     return
@@ -718,13 +721,16 @@ class AsyncFakeBus:
 
     def remove(self, msg_type, handler):
         regs = self._dedup_registrations.get(handler)
-        if regs and any(ev == msg_type for ev, _ in regs):
-            for ev, wrapped in [r for r in regs if r[0] == msg_type]:
+        if regs and any(ev == msg_type for ev, _ in list(regs)):
+            for ev, wrapped in [r for r in list(regs) if r[0] == msg_type]:
                 try:
                     self.ee.remove_listener(ev, wrapped)
                 except Exception:
                     pass
-                regs.remove((ev, wrapped))
+                try:
+                    regs.remove((ev, wrapped))
+                except ValueError:  # another thread removed it first
+                    pass
             if not regs:
                 self._dedup_registrations.pop(handler, None)
                 self._handler_guards.pop(handler, None)
