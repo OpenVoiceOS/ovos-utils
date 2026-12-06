@@ -267,6 +267,18 @@ class TestPlaylistProperties(unittest.TestCase):
         pl.add_entry(MediaEntry(uri="b", length=120))
         self.assertEqual(pl.length, 180)
 
+    def test_playlist_length_sums_millisecond_entries(self):
+        pl = Playlist()
+        pl.add_entry(MediaEntry(uri="a", length=1000))
+        pl.add_entry(MediaEntry(uri="b", length=2000))
+        self.assertEqual(pl.length, 3000)
+
+    def test_playlist_with_unknown_entry_has_unknown_length(self):
+        pl = Playlist()
+        pl.add_entry(MediaEntry(uri="a", length=1000))
+        pl.add_entry(MediaEntry(uri="b", length=-1))
+        self.assertEqual(pl.length, -1)
+
     def test_infocard(self):
         pl = Playlist(title="My Playlist")
         card = pl.infocard
@@ -433,7 +445,18 @@ class TestMprisLengthVariant(unittest.TestCase):
         variant = meta["mpris:length"]
         self.assertEqual(variant.signature, 'x')
         self.assertIsInstance(variant.value, int)
-        self.assertEqual(variant.value, 180)
+        self.assertEqual(variant.value, 180000)
+
+    def test_length_is_sent_in_microseconds(self):
+        entry = MediaEntry(uri="http://x.com/f.mp3", length=180000)
+        variant = entry.mpris_metadata["mpris:length"]
+        self.assertEqual(variant.signature, 'x')
+        self.assertEqual(variant.value, 180000000)
+
+    def test_zero_and_negative_length_are_omitted(self):
+        for length in (0, -1):
+            entry = MediaEntry(uri="http://x.com/f.mp3", length=length)
+            self.assertNotIn("mpris:length", entry.mpris_metadata)
 
     def test_non_numeric_length_is_omitted_not_crashed(self):
         entry = MediaEntry(uri="http://x.com/f.mp3")

@@ -193,7 +193,7 @@ class MediaEntry:
     playback: PlaybackType = PlaybackType.UNDEFINED
     status: TrackState = TrackState.DISAMBIGUATION
     media_type: MediaType = MediaType.GENERIC
-    length: int = 0  # in seconds
+    length: int = 0  # in milliseconds, -1 = unknown or live
     image: str = ""
     skill_icon: str = ""
     javascript: str = ""  # to execute once webview is loaded
@@ -247,8 +247,8 @@ class MediaEntry:
             meta['xesam:title'] = Variant('s', self.title)
         if self.image:
             meta['mpris:artUrl'] = Variant('s', self.image)
-        if _is_valid_number(self.length) and self.length:
-            meta['mpris:length'] = Variant('x', int(self.length))
+        if _is_valid_number(self.length) and self.length > 0:
+            meta['mpris:length'] = Variant('x', int(self.length) * 1000)
         return meta
 
     @property
@@ -297,7 +297,7 @@ class PluginStream:
     playback: PlaybackType = PlaybackType.UNDEFINED
     status: TrackState = TrackState.DISAMBIGUATION
     media_type: MediaType = MediaType.GENERIC
-    length: int = 0  # in seconds
+    length: int = 0  # in milliseconds, -1 = unknown or live
     image: str = ""
     skill_icon: str = ""
 
@@ -395,9 +395,11 @@ class Playlist(list):
 
     @property
     def length(self):
-        """calc the length value based on all entries"""
-        # -1 is for live streams
-        return max(-1, sum([e.length for e in self.entries]))
+        """calc the length value based on all entries, -1 if any entry is unknown or live"""
+        lengths = [e.length for e in self.entries]
+        if any(length < 0 for length in lengths):
+            return -1
+        return sum(lengths)
 
     @property
     def infocard(self) -> dict:
