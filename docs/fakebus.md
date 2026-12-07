@@ -123,9 +123,6 @@ asyncio.run(main())
 | `emit(message)` | Injects session, dispatches to `pyee` emitter |
 | `wait_for_message(message_type, timeout)` | Awaits a single message of that type |
 | `wait_for_response(message, reply_type, timeout)` | Emits a message and awaits the reply |
-| `create_client()` | Returns `self` (backwards-compat shim) |
-| `run_forever()` | Sets `started_running = True` (backwards-compat shim) |
-| `run_in_thread()` | Calls `run_forever()` (backwards-compat shim) |
 
 ### Session Handling
 

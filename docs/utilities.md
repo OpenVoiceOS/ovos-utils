@@ -48,7 +48,6 @@ Locate a bundled resource file by searching in order:
 3. `ovos_utils/res/`
 4. `ovos_workshop/res/`
 5. `ovos_gui/res/`
-6. `mycroft/res/` (legacy)
 
 #### `resolve_resource_file(res_name, root_path, config) → Optional[str]`
 

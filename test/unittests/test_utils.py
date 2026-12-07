@@ -8,7 +8,7 @@ from time import sleep, time
 
 class TestHelpers(unittest.TestCase):
     def test_threaded_timeout(self):
-        from ovos_utils import threaded_timeout
+        from ovos_utils.thread_utils import threaded_timeout
 
         @threaded_timeout(2)
         def long_runner():

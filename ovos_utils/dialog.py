@@ -8,9 +8,8 @@ from typing import Optional
 
 from ovos_spec_tools import expand
 
-from ovos_utils.file_utils import resolve_resource_file
 from ovos_utils.lang import translate_word
-from ovos_utils.log import LOG, deprecated, log_deprecation
+from ovos_utils.log import LOG, deprecated
 from ovos_utils.version import VERSION_MAJOR
 
 
@@ -182,55 +181,6 @@ def load_dialogs(dialog_dir: str,
                 renderer.load_template_file(f.replace('.dialog', ''),
                                             join(path, f))
     return renderer
-
-
-@deprecated("use the OVOS-INTENT-2 §4.2 dialog renderer in 'ovos_spec_tools' "
-            "('render' / 'DialogRenderer')", f"{VERSION_MAJOR + 1}.0.0")
-def get_dialog(phrase: str, lang: str = None,
-               context: Optional[dict] = None) -> str:
-    """
-    Looks up a resource file for the given phrase in the specified language.
-
-    If no file is found, the requested phrase is returned as the string. This
-    will use the default language for translations.
-
-    Args:
-        phrase (str): resource phrase to retrieve/translate
-        lang (str): the language to use
-        context (dict): values to be inserted into the string
-
-    Returns:
-        str: a randomized and/or translated version of the phrase
-    """
-
-    warnings.warn(
-        "get_dialog is deprecated; use the OVOS-INTENT-2 §4.2 dialog renderer "
-        "in 'ovos_spec_tools' ('render' / 'DialogRenderer')",
-        DeprecationWarning, stacklevel=3)
-    if not lang:
-        log_deprecation("Expected a string lang and got None.", "0.1.0")
-        try:
-            from ovos_config.config import read_mycroft_config
-            conf = read_mycroft_config()
-            lang = conf.get('lang')
-        except ImportError:
-            LOG.warning("Config not provided and ovos_config not available")
-            lang = "en-us"
-        except FileNotFoundError:
-            LOG.warning("Configuration file not found, default lang to 'en-us'")
-            lang = "en-us"
-
-    filename = join('text', lang.lower(), phrase + '.dialog')
-    template = resolve_resource_file(filename)
-    if not template:
-        LOG.debug('Resource file not found: {}'.format(filename))
-        return phrase
-
-    stache = MustacheDialogRenderer()
-    stache.load_template_file('template', template)
-    if not context:
-        context = {}
-    return stache.render('template', context)
 
 
 def join_list(items: list, connector: str, sep: Optional[str] = None,

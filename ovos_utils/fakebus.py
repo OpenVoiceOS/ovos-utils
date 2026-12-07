@@ -846,17 +846,3 @@ class AsyncFakeBus:
         except asyncio.TimeoutError:
             pass
         return captured["msg"]
-
-    # ------------------------------------------------------------------
-    # Backwards-compat passthroughs so AsyncFakeBus is a drop-in even for
-    # code paths that still call the threading-era helpers.
-    # ------------------------------------------------------------------
-
-    def create_client(self):
-        return self
-
-    def run_forever(self):
-        self.started_running = True
-
-    def run_in_thread(self):
-        self.run_forever()
