@@ -32,19 +32,10 @@ def unmunge_message(message, skill_id: str):
 
 
 def get_handler_name(handler: Callable) -> str:
-    """
-    Name (including class if available) of handler function.
-
-    Args:
-        handler (function): Function to be named
-
-    Returns:
-        string: handler name as string
-    """
+    """Name of the handler function, with the name of its owner if it has one."""
     if '__self__' in dir(handler) and 'name' in dir(handler.__self__):
         return handler.__self__.name + '.' + handler.__name__
-    else:
-        return handler.__name__
+    return handler.__name__
 
 
 def create_wrapper(handler: Callable[..., None],
@@ -68,16 +59,21 @@ def create_wrapper(handler: Callable[..., None],
     @return: callable implementing the passed methods
     """
 
+    takes_message = None  # read from the signature on the first call
+
     def wrapper(message):
+        nonlocal takes_message
         try:
             message = unmunge_message(message, skill_id)
             if on_start:
                 on_start(message)
 
-            if len(signature(handler).parameters) == 0:
-                handler()
-            else:
+            if takes_message is None:
+                takes_message = len(signature(handler).parameters) > 0
+            if takes_message:
                 handler(message)
+            else:
+                handler()
 
         except Exception as e:
             if on_error:
@@ -110,12 +106,17 @@ def create_basic_wrapper(handler: Callable[..., None],
         Wrapped callable
     """
 
+    takes_message = None  # read from the signature on the first call
+
     def wrapper(message):
+        nonlocal takes_message
         try:
-            if len(signature(handler).parameters) == 0:
-                handler()
-            else:
+            if takes_message is None:
+                takes_message = len(signature(handler).parameters) > 0
+            if takes_message:
                 handler(message)
+            else:
+                handler()
         except Exception as e:
             LOG.exception(e)
             if on_error:
@@ -149,9 +150,11 @@ class EventContainer:
         """
 
         def once_wrapper(message):
-            # Remove registered one-time handler before invoking,
-            # allowing them to re-schedule themselves.
-            self.remove(name)
+            # The bus drops a one-time listener before it calls it, so only
+            # the bookkeeping is left. This lets handlers re-schedule
+            # themselves.
+            if (name, once_wrapper) in self.events:
+                self.events.remove((name, once_wrapper))
             handler(message)
 
         if handler:
@@ -178,18 +181,8 @@ class EventContainer:
                     self.events.remove((_name, _handler))
                 except ValueError:
                     LOG.error(f'Failed to remove event {name}')
-                    pass
+                self.bus.remove(_name, _handler)
                 removed = True
-
-        # Because of function wrappers, the emitter doesn't always directly
-        # hold the _handler function, it sometimes holds something like
-        # 'wrapper(_handler)'.  So a call like:
-        #     self.bus.remove(_name, _handler)
-        # will not find it, leaving an event handler with that name left behind
-        # waiting to fire if it is ever re-installed and triggered.
-        # Remove all handlers with the given name, regardless of handler.
-        if removed:
-            self.bus.remove_all_listeners(name)
         return removed
 
     def __iter__(self):

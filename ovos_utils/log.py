@@ -131,8 +131,29 @@ class LOG:
     @classmethod
     def set_level(cls, level):
         cls.level = level
-        for l in cls._loggers:
-            cls._loggers[l].setLevel(level)
+        for logger_name in cls._loggers:
+            cls._loggers[logger_name].setLevel(level)
+
+    @classmethod
+    def is_enabled_for(cls, level: int) -> bool:
+        """Return whether a record at ``level`` would be emitted.
+
+        ``LOG.level`` accepts the same integer and named levels as the stdlib
+        logger. Unknown names deliberately fall through as enabled so the
+        existing logger configuration path still raises its normal error.
+        """
+        if logging.root.manager.disable >= level:
+            return False
+        configured = cls.level
+        if isinstance(configured, int):
+            threshold = configured
+        else:
+            threshold = logging.getLevelName(str(configured).upper())
+            if not isinstance(threshold, int):
+                return True
+        if threshold == logging.NOTSET:
+            threshold = logging.root.getEffectiveLevel()
+        return level >= threshold
 
     @classmethod
     def _get_real_logger(cls):
@@ -140,22 +161,10 @@ class LOG:
         if cls.name is not None:
             name = cls.name + " - "
 
-        # Stack:
-        # [0] - _log()
-        # [1] - debug(), info(), warning(), or error()
-        # [2] - caller
-        stack = inspect.stack()
-
-        # Record:
-        # [0] - frame object
-        # [1] - filename
-        # [2] - line number
-        # [3] - function
-        # ...
-        record = stack[2]
-        mod = inspect.getmodule(record[0])
-        module_name = mod.__name__ if mod else ''
-        name += module_name + ':' + record[3] + ':' + str(record[2])
+        # frame 0 is this method, 1 is debug()/info()/..., 2 is the caller
+        caller = sys._getframe(2)
+        module_name = caller.f_globals.get('__name__', '')
+        name += module_name + ':' + caller.f_code.co_name + ':' + str(caller.f_lineno)
 
         logger = cls.create_logger(name, tostdout=True)
         if cls.diagnostic_mode:
@@ -170,22 +179,32 @@ class LOG:
 
     @classmethod
     def info(cls, *args, **kwargs):
+        if not cls.is_enabled_for(logging.INFO):
+            return
         cls._get_real_logger().info(*args, **kwargs)
 
     @classmethod
     def debug(cls, *args, **kwargs):
+        if not cls.is_enabled_for(logging.DEBUG):
+            return
         cls._get_real_logger().debug(*args, **kwargs)
 
     @classmethod
     def warning(cls, *args, **kwargs):
+        if not cls.is_enabled_for(logging.WARNING):
+            return
         cls._get_real_logger().warning(*args, **kwargs)
 
     @classmethod
     def error(cls, *args, **kwargs):
+        if not cls.is_enabled_for(logging.ERROR):
+            return
         cls._get_real_logger().error(*args, **kwargs)
 
     @classmethod
     def exception(cls, *args, **kwargs):
+        if not cls.is_enabled_for(logging.ERROR):
+            return
         cls._get_real_logger().exception(*args, **kwargs)
 
 
@@ -234,28 +253,28 @@ def get_logs_config(service_name: Optional[str] = None,
             LOG.warning("ovos_config not available. Falling back to defaults")
             _cfg = {}
 
-    # First try and get the "logging" section
+    # "logs" is read from the most specific section that defines it:
+    # logging.<service_name>, then logging, then the root of the config
     logging_conf = _cfg.get("logging")
-    # For compatibility we try to get the "logs" from the root level
-    # and default to empty which is used in case there is no logging
-    # section
     _logs_conf = _cfg.get("logs") or {}
-    if logging_conf:  # We found a logging section
-        # if "logs" is defined in "logging" use that as the default
-        # where per-service "logs" are not defined
+    if logging_conf:
         _logs_conf = logging_conf.get("logs") or _logs_conf
-        # Now get our config by service name
         if service_name:
             _cfg = logging_conf.get(service_name) or logging_conf
         else:
-            # No service name specified, use `logging` configuration
             _cfg = logging_conf
-        # and if "logs" is redefined in "logging.<service_name>" use that
         _logs_conf = _cfg.get("logs") or _logs_conf
-    # Grab the log level from whatever section we found, defaulting to INFO
-    _log_level = _cfg.get("log_level", "INFO")
-    _logs_conf["level"] = _log_level
+    _logs_conf["level"] = _cfg.get("log_level", "INFO")
     return _logs_conf
+
+
+# (message, origin, caller) of each deprecation already logged: each one is
+# reported once
+_logged_deprecations = set()
+
+# Keyed on the immediate call site, so a repeat call returns before the
+# inspect.stack() walk that resolves the `_logged_deprecations` key
+_logged_deprecations_fast = set()
 
 
 def log_deprecation(log_message: str = "DEPRECATED",
@@ -274,6 +293,12 @@ def log_deprecation(log_message: str = "DEPRECATED",
         determination. i.e. an internal exception handling method should log the
         first call external to that package
     """
+    caller = sys._getframe(1)
+    fast_key = (log_message, func_name, func_module, caller.f_code,
+                caller.f_lineno)
+    if fast_key in _logged_deprecations_fast:
+        return
+
     stack = inspect.stack()[1:]  # [0] is this method
     call_info = "Unknown Origin"
     origin_module = func_module
@@ -282,8 +307,7 @@ def log_deprecation(log_message: str = "DEPRECATED",
     for call in stack:
         module = inspect.getmodule(call.frame)
         name = module.__name__ if module else call.filename
-        if any((name if name.startswith(x) else None
-                for x in ("ovos_utils.log", "<"))):
+        if name.startswith(("ovos_utils.log", "<")):
             # Skip calls from this module and unittests to get at real origin
             continue
         if not origin_module:
@@ -291,16 +315,38 @@ def log_deprecation(log_message: str = "DEPRECATED",
             origin_module = name
             log_name = f"{LOG.name} - {name}:{func_name or call[3]}:{call[2]}"
             continue
-        if excluded_package_refs and any((name.startswith(x) for x in
-                                          excluded_package_refs)):
+        if excluded_package_refs and \
+                name.startswith(tuple(excluded_package_refs)):
             continue
         if not name.startswith(origin_module):
             call_info = f"{name}:{call.lineno}"
             break
-    # Explicitly format log to print origin log reference
-    LOG.create_logger(log_name).warning(
-        f"Deprecation version={deprecation_version}. Caller={call_info}. "
-        f"{log_message}")
+    dedupe_key = (log_message, log_name, call_info)
+    _logged_deprecations_fast.add(fast_key)
+    if dedupe_key in _logged_deprecations:
+        return
+    _logged_deprecations.add(dedupe_key)
+    origin = log_name[len(LOG.name) + 3:] if log_name != LOG.name else ""
+    deprecation_logger().warning(
+        f"Deprecation version={deprecation_version}. Origin={origin}. "
+        f"Caller={call_info}. {log_message}")
+
+
+def deprecation_logger() -> logging.Logger:
+    """The logger every deprecation warning is written to.
+
+    It is named ``<LOG.name>.deprecation`` (``OVOS.deprecation`` by default),
+    so a deployment can filter or route every deprecation on one name. It
+    propagates to the root logger, unlike the per-call-site loggers.
+    ``propagate`` is set only when the logger is built: a later change by the
+    deployment stays.
+    """
+    name = f"{LOG.name}.deprecation"
+    if name in LOG._loggers:
+        return LOG._loggers[name]
+    logger = LOG.create_logger(name)
+    logger.propagate = True
+    return logger
 
 
 def deprecated(log_message: str, deprecation_version: str):
@@ -342,13 +388,12 @@ def get_log_path(service: str, directories: Optional[List[str]] = None) \
     if directories:
         for directory in directories:
             file = os.path.join(directory, f"{service}.log")
-            if os.path.exists(file):
+            if os.path.lexists(file):
                 return directory
         return None
 
     from ovos_utils.xdg_utils import xdg_state_home
     try:
-        from ovos_config import Configuration
         from ovos_config.meta import get_xdg_base
     except ImportError:
         xdg_base = os.environ.get("OVOS_CONFIG_BASE_FOLDER", "mycroft")

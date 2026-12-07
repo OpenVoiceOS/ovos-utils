@@ -28,6 +28,13 @@ __all__ = [
 OCP_ID = "ovos.common_play"
 
 
+def _is_valid_number(value) -> bool:
+    """A finite, non-boolean int/float."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return value == value and abs(value) != float("inf")  # rules out NaN/inf
+
+
 class MatchConfidence(IntEnum):
     EXACT = 95
     VERY_HIGH = 90
@@ -186,7 +193,7 @@ class MediaEntry:
     playback: PlaybackType = PlaybackType.UNDEFINED
     status: TrackState = TrackState.DISAMBIGUATION
     media_type: MediaType = MediaType.GENERIC
-    length: int = 0  # in seconds
+    length: int = 0  # in milliseconds, -1 = unknown or live
     image: str = ""
     skill_icon: str = ""
     javascript: str = ""  # to execute once webview is loaded
@@ -202,10 +209,14 @@ class MediaEntry:
         if isinstance(entry, (MediaEntry, PluginStream)):
             entry = entry.as_dict
         entry = entry or {}
+        numeric_fields = ("length", "position", "match_confidence")
         for k, v in entry.items():
             if k not in skipkeys and hasattr(self, k):
                 if newonly and self.__getattribute__(k):
                     # skip, do not replace existing values
+                    continue
+                if k in numeric_fields and not _is_valid_number(v):
+                    LOG.debug(f"ignoring invalid value for '{k}': {v!r}")
                     continue
                 self.__setattr__(k, v)
 
@@ -236,8 +247,8 @@ class MediaEntry:
             meta['xesam:title'] = Variant('s', self.title)
         if self.image:
             meta['mpris:artUrl'] = Variant('s', self.image)
-        if self.length:
-            meta['mpris:length'] = Variant('d', self.length)
+        if _is_valid_number(self.length) and self.length > 0:
+            meta['mpris:length'] = Variant('x', int(self.length) * 1000)
         return meta
 
     @property
@@ -286,7 +297,7 @@ class PluginStream:
     playback: PlaybackType = PlaybackType.UNDEFINED
     status: TrackState = TrackState.DISAMBIGUATION
     media_type: MediaType = MediaType.GENERIC
-    length: int = 0  # in seconds
+    length: int = 0  # in milliseconds, -1 = unknown or live
     image: str = ""
     skill_icon: str = ""
 
@@ -384,9 +395,11 @@ class Playlist(list):
 
     @property
     def length(self):
-        """calc the length value based on all entries"""
-        # -1 is for live streams
-        return max(-1, sum([e.length for e in self.entries]))
+        """calc the length value based on all entries, -1 if any entry is unknown or live"""
+        lengths = [e.length for e in self.entries]
+        if any(length < 0 for length in lengths):
+            return -1
+        return sum(lengths)
 
     @property
     def infocard(self) -> dict:
@@ -622,6 +635,8 @@ class Playlist(list):
 
 
 def dict2entry(track: dict) -> Union[PluginStream, MediaEntry, Playlist]:
+    if not isinstance(track, dict):
+        raise ValueError(f"expected a dict, got {type(track).__name__}: {track!r}")
     if track.get("playlist"):
         return Playlist.from_dict(track)
     elif track.get("extractor_id"):
