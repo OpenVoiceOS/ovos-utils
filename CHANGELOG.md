@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.17a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.17a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.16a2...0.15.17a1)
+
+**Merged pull requests:**
+
+- fix: no upper bound on our own packages [\#507](https://github.com/OpenVoiceOS/ovos-utils/pull/507) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.16a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.16a2) (2026-12-06)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.16a1...0.15.16a2)
@@ -378,10 +386,6 @@
 ## [0.13.5a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.5a1) (2026-07-16)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.4a1...0.13.5a1)
-
-**Merged pull requests:**
-
-- fix: log each unique deprecation warning only once [\#398](https://github.com/OpenVoiceOS/ovos-utils/pull/398) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.13.4a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.4a1) (2026-07-02)
 
