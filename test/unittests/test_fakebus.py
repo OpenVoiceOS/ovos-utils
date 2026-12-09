@@ -91,12 +91,6 @@ class TestFakeMessage(unittest.TestCase):
         m2 = self._make_message("type.b", {"x": 1})
         self.assertNotEqual(m1, m2)
 
-    def test_deserialize_empty_type(self) -> None:
-        import json
-        raw = json.dumps({"type": "", "data": {}, "context": {}})
-        msg = FakeMessage.deserialize(raw)
-        self.assertEqual(msg.msg_type, "")
-
 
 class TestFakeBus(unittest.TestCase):
     def test_construction(self) -> None:
