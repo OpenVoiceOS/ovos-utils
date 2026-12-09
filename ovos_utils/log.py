@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import sys
+import threading
 from os.path import join
 from pathlib import Path
 from typing import Optional, List, Set
@@ -72,6 +73,7 @@ class LOG:
     level = os.getenv("OVOS_DEFAULT_LOG_LEVEL") or "INFO"
     diagnostic_mode = False
     _loggers = {}
+    _create_lock = threading.RLock()
 
     @classmethod
     def __init__(cls, name='OVOS'):
@@ -98,8 +100,21 @@ class LOG:
 
     @classmethod
     def create_logger(cls, name, tostdout=True):
-        if name in cls._loggers:
-            return cls._loggers[name]
+        logger = cls._loggers.get(name)
+        if logger is not None:
+            return logger
+        # Every log call site has its own logger, created on its first call.
+        # Two threads making that first call at once (bus handlers, skills
+        # loaded in parallel) both added handlers to the same logging.Logger,
+        # and every later line of that call site was printed once per thread.
+        with cls._create_lock:
+            logger = cls._loggers.get(name)
+            if logger is not None:
+                return logger
+            return cls._create_logger(name, tostdout)
+
+    @classmethod
+    def _create_logger(cls, name, tostdout=True):
         logger = logging.getLogger(name)
         logger.propagate = False
         # also log to stdout
