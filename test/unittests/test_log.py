@@ -542,3 +542,57 @@ class TestRealLoggerName(unittest.TestCase):
         self.assertEqual(module, __name__)
         self.assertEqual(function, "_named_caller")
         self.assertTrue(line.isdigit())
+
+
+class TestCreateLoggerThreads(unittest.TestCase):
+    """Two threads that make a call site's first log call at once share one logger."""
+
+    def test_concurrent_first_calls_add_one_handler(self):
+        import threading
+        import time
+        from ovos_utils.log import LOG
+
+        name = "test - concurrent:first_call:1"
+        LOG._loggers.pop(name, None)
+        logging.getLogger(name).handlers.clear()
+        real_get_logger = logging.getLogger
+
+        def slow_get_logger(logger_name=None):
+            # widens the window between the cache check and the handler add,
+            # which is where two threads used to both add a handler
+            time.sleep(0.02)
+            return real_get_logger(logger_name)
+
+        start = threading.Barrier(8)
+        loggers = []
+
+        def first_call():
+            start.wait()
+            loggers.append(LOG.create_logger(name))
+
+        with patch("ovos_utils.log.logging.getLogger", side_effect=slow_get_logger), \
+                patch.object(LOG, "base_path", "stdout"):
+            threads = [threading.Thread(target=first_call) for _ in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(10)
+        try:
+            self.assertEqual(len({id(logger) for logger in loggers}), 1)
+            self.assertEqual(len(loggers[0].handlers), 1)
+        finally:
+            LOG._loggers.pop(name, None)
+            real_get_logger(name).handlers.clear()
+
+    def test_a_known_logger_is_returned_without_the_lock(self):
+        from ovos_utils.log import LOG
+
+        name = "test - known:logger:1"
+        logger = LOG.create_logger(name)
+        try:
+            with patch.object(LOG, "_create_lock") as lock:
+                self.assertIs(LOG.create_logger(name), logger)
+            lock.__enter__.assert_not_called()
+        finally:
+            LOG._loggers.pop(name, None)
+            logging.getLogger(name).handlers.clear()
