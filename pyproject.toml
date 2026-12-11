@@ -38,7 +38,7 @@ extras = [
     "langcodes",
     "timezonefinder",
     "oauthlib~=3.2",
-    "orjson",
+    "meteorjson>=3.13.0",
     "packaging",
 ]
 
