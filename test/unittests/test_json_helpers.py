@@ -160,3 +160,10 @@ class TestJsonHelpers(unittest.TestCase):
             {"one": 1, "two": 2, "three": 30, "four": [
                 "foo", "bar", "baz", 4, 5, 6], "five": 50}
         )
+
+
+class TestJsonBackend(unittest.TestCase):
+    def test_the_fast_backend_is_the_patched_fork(self) -> None:
+        """orjson 3.10.6 to 3.13.0 has unpatched CVEs; only meteorjson may back the helpers."""
+        import ovos_utils
+        self.assertEqual(ovos_utils.orjson.__name__, "meteorjson")
