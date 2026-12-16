@@ -9,6 +9,10 @@ see: index.md
 
 This page lists the behaviours of a `dev` alpha that differ from the last stable release. Read it before you report a bug on an alpha. `CHANGELOG.md` lists each change by version.
 
+## Logging (0.15.17a2)
+
+- A log line is no longer printed twice or more when several threads reach its call site for the first time at once. `LOG.create_logger` takes a lock on a logger's first creation.
+
 ## Dependencies
 
 - `ovos-utils` depends on `ovos-spec-tools`. `fakebus.Message` is a subclass of `ovos_spec_tools.Message`. The API does not change.

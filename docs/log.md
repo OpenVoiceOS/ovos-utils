@@ -29,6 +29,8 @@ LOG.exception("Unhandled exception")
 
 The logger name is determined by inspection of the call stack — it includes the module, function, and line number of the caller, plus `LOG.name` as a prefix. This makes OVOS log lines self-identifying without manually passing a logger name.
 
+Each call site gets its logger, and its handlers, on its first call (`LOG.create_logger`). That first call is serialized by a lock, so threads that reach a call site for the first time at the same moment share one logger with one set of handlers. Later calls do not take the lock.
+
 ```
 2024-01-01 12:00:00.000 - OVOS - ovos_core.skills.skill_manager:load:123 - INFO - Loading skill
 ```
