@@ -94,8 +94,9 @@ class TestFakeMessage(unittest.TestCase):
     def test_deserialize_empty_type(self) -> None:
         import json
         raw = json.dumps({"type": "", "data": {}, "context": {}})
-        msg = FakeMessage.deserialize(raw)
-        self.assertEqual(msg.msg_type, "")
+        # ovos-spec-tools (OVOS-MSG-1 §2.1) refuses an empty type: MalformedMessage is a ValueError
+        with self.assertRaises(ValueError):
+            FakeMessage.deserialize(raw)
 
 
 class TestFakeBus(unittest.TestCase):

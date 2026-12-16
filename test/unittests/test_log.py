@@ -577,7 +577,10 @@ class TestCreateLoggerThreads(unittest.TestCase):
                 thread.start()
             for thread in threads:
                 thread.join(10)
+            # every worker has stopped before the patches are undone
+            self.assertFalse(any(thread.is_alive() for thread in threads))
         try:
+            self.assertEqual(len(loggers), 8)
             self.assertEqual(len({id(logger) for logger in loggers}), 1)
             self.assertEqual(len(loggers[0].handlers), 1)
         finally:
