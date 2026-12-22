@@ -197,6 +197,7 @@ class MediaEntry:
     image: str = ""
     skill_icon: str = ""
     javascript: str = ""  # to execute once webview is loaded
+    album: str = ""
 
     def update(self, entry: dict, skipkeys: list = None, newonly: bool = False):
         """
@@ -300,6 +301,7 @@ class PluginStream:
     length: int = 0  # in milliseconds, -1 = unknown or live
     image: str = ""
     skill_icon: str = ""
+    album: str = ""
 
     def extract_uri(self, video=True) -> str:
         from ovos_plugin_manager.ocp import load_stream_extractors

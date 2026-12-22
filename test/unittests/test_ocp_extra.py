@@ -566,14 +566,12 @@ ALBUM_SOURCES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="ovos-utils#514")
 @pytest.mark.parametrize("source", ALBUM_SOURCES)
 def test_an_entry_keeps_the_album(source):
     entry = dict2entry({**source, "title": "Song", "album": "LP"})
     assert entry.as_dict.get("album") == "LP"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="ovos-utils#514")
 def test_a_plugin_stream_passes_the_album_to_its_media_entry():
     stream = dict2entry({**ALBUM_SOURCES[1], "album": "LP"})
     assert stream.as_media_entry.as_dict.get("album") == "LP"
