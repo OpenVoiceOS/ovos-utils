@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.18a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.18a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.17a1...0.15.18a1)
+
+**Merged pull requests:**
+
+- fix: FakeBus discards a malformed frame, and the stale empty-type test goes [\#510](https://github.com/OpenVoiceOS/ovos-utils/pull/510) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.17a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.17a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.16a2...0.15.17a1)
@@ -378,10 +386,6 @@
 ## [0.13.6a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.6a1) (2026-07-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.5a1...0.13.6a1)
-
-**Merged pull requests:**
-
-- fix: ovos-logs CLI leaves stray file in cwd [\#400](https://github.com/OpenVoiceOS/ovos-utils/pull/400) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.13.5a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.5a1) (2026-07-16)
 
