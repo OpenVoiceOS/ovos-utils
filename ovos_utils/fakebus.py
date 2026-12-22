@@ -422,15 +422,20 @@ class FakeBus:
         Handle an incoming websocket message
         @param args:
             message (str): serialized Message
-        @return: False if the message was dropped (SESSION-1 §2.5 malformed
-            carrier -- the caller must not deliver it to listeners), True
-            otherwise.
+        @return: False if the message was dropped (a malformed frame,
+            OVOS-MSG-1 §7, or a malformed session carrier, SESSION-1 §2.5 --
+            the caller must not deliver it to listeners), True otherwise.
         """
         if len(args) == 1:
             message = args[0]
         else:
             message = args[1]
-        parsed_message = FakeMessage.deserialize(message)
+        try:
+            parsed_message = FakeMessage.deserialize(message)
+        except MalformedMessage as e:
+            # a malformed frame is discarded, as MessageBusClient.on_message does
+            LOG.warning(f"discarding malformed bus message: {e}")
+            return False
         # only the absence of the optional ovos-bus-client is ignored: an
         # error in the session code below must surface
         try:
@@ -573,7 +578,7 @@ class FakeBus:
 # ``publish`` to it too — both attachments are idempotent).
 from typing import Any, Dict, Optional
 
-from ovos_spec_tools.message import Message as FakeMessage
+from ovos_spec_tools.message import MalformedMessage, Message as FakeMessage
 from ovos_utils.log import deprecated
 from ovos_utils.version import VERSION_MAJOR
 

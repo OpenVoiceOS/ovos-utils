@@ -54,6 +54,7 @@ Know these limits before you write a test:
 `FakeBus` replicates `SessionManager` side effects from `ovos-bus-client` if that package is installed:
 - `emit()` serializes the current session into `message.context["session"]`
 - `on_message()` calls `Session.from_message()` and `SessionManager.update()`
+- `on_message()` discards a malformed frame (OVOS-MSG-1 §7): it logs a warning, returns `False` and delivers nothing, as `MessageBusClient.on_message` does
 - `on_default_session_update()` updates the default session when `ovos.session.update_default` is received
 
 ### Key Methods

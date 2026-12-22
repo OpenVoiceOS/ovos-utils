@@ -91,11 +91,28 @@ class TestFakeMessage(unittest.TestCase):
         m2 = self._make_message("type.b", {"x": 1})
         self.assertNotEqual(m1, m2)
 
-    def test_deserialize_empty_type(self) -> None:
-        import json
-        raw = json.dumps({"type": "", "data": {}, "context": {}})
-        msg = FakeMessage.deserialize(raw)
-        self.assertEqual(msg.msg_type, "")
+
+class TestFakeBusMalformedFrames(unittest.TestCase):
+    """A malformed frame (OVOS-MSG-1 §7) never reaches a handler."""
+
+    def test_emit_of_an_empty_type_raises_and_delivers_nothing(self) -> None:
+        from ovos_spec_tools.message import MalformedMessage
+        bus = FakeBus()
+        got = []
+        bus.on("", got.append)
+        bus.on("message", got.append)
+        with self.assertRaises(MalformedMessage):
+            bus.emit(FakeMessage("", {}))
+        self.assertEqual(got, [])
+
+    def test_on_message_discards_a_malformed_frame(self) -> None:
+        bus = FakeBus()
+        got = []
+        bus.on("message", got.append)
+        for frame in ('{"data": {}}', "not json", "[1, 2]"):
+            with self.subTest(frame=frame):
+                self.assertIs(bus.on_message(frame), False)
+        self.assertEqual(got, [])
 
 
 class TestFakeBus(unittest.TestCase):
