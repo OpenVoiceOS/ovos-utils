@@ -140,6 +140,18 @@ class ProcessStatus:
         # The next one is for backwards compatibility
         self.bus.on(f'mycroft.{self.name}.all_loaded', self.check_ready)
 
+    def unbind(self):
+        """Stop answering status queries.
+
+        Removes only the handlers of this instance: another instance with the
+        same name keeps its own.
+        """
+        if not self.bus:
+            return
+        self.bus.remove(f'{self._namespace}.{self.name}.is_alive', self.check_alive)
+        self.bus.remove(f'{self._namespace}.{self.name}.is_ready', self.check_ready)
+        self.bus.remove(f'mycroft.{self.name}.all_loaded', self.check_ready)
+
     def check_alive(self, message=None):
         """Return True if the process is alive; answer ``message`` if given."""
         is_alive = self.state >= ProcessState.ALIVE
