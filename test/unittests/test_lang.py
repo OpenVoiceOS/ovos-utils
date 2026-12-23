@@ -32,7 +32,7 @@ class TestStandardizeLangTag(unittest.TestCase):
     def test_macro_preserves_region(self) -> None:
         """standardize_lang_tag(macro=True) preserves the region.
 
-        ``macro`` is a langcodes concept — it controls *macrolanguage*
+        ``macro`` controls *macrolanguage*
         substitution (``cmn`` -> ``zh``, ``nb`` -> ``no``), not region
         stripping. ``en-US`` round-trips unchanged."""
         from ovos_utils.lang import standardize_lang_tag
@@ -47,23 +47,19 @@ class TestStandardizeLangTag(unittest.TestCase):
         self.assertEqual(standardize_lang_tag("en-us", macro=False), "en-US")
 
     def test_macro_substitutes_macrolanguage(self) -> None:
-        """With ``macro=True``, langcodes maps a sublanguage onto its
+        """With ``macro=True``, a member maps onto its
         macrolanguage. ``cmn`` (Mandarin) -> ``zh`` (Chinese);
         ``macro=False`` keeps the original tag."""
         from ovos_utils.lang import standardize_lang_tag
         self.assertEqual(standardize_lang_tag("cmn", macro=True), "zh")
         self.assertEqual(standardize_lang_tag("cmn", macro=False), "cmn")
 
-    def test_fallback_without_langcodes(self) -> None:
-        """With langcodes unavailable, ``standardize_lang_tag`` falls
-        back to spec-tools (also region-preserving). ``macro`` is a
-        no-op in this branch."""
+    def test_macro_does_not_need_langcodes(self) -> None:
         from ovos_utils.lang import standardize_lang_tag
         with patch.dict("sys.modules", {"langcodes": None}):
-            self.assertEqual(
-                standardize_lang_tag("en-us", macro=True), "en-US")
-            self.assertEqual(
-                standardize_lang_tag("EN", macro=False), "en")
+            for member, macrolanguage in (("cmn", "zh"), ("arb", "ar"), ("swh", "sw")):
+                self.assertEqual(standardize_lang_tag(member), macrolanguage)
+            self.assertEqual(standardize_lang_tag("en-us"), "en-US")
 
 
 @pytest.mark.filterwarnings(
