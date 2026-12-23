@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.19a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.19a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.18a1...0.15.19a1)
+
+**Merged pull requests:**
+
+- fix: standardize\_lang\_tag uses linguatag, not langcodes [\#521](https://github.com/OpenVoiceOS/ovos-utils/pull/521) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.18a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.18a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.17a1...0.15.18a1)
@@ -378,10 +386,6 @@
 ## [0.13.7a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.7a1) (2026-07-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.6a1...0.13.7a1)
-
-**Merged pull requests:**
-
-- fix: replace removed distutils.spawn with shutil.which \(Python 3.12+\) [\#402](https://github.com/OpenVoiceOS/ovos-utils/pull/402) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.13.6a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.6a1) (2026-07-23)
 
