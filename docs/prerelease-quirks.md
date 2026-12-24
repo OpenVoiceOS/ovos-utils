@@ -1,7 +1,7 @@
 # Prerelease quirks
 <!-- agent-hint
 covers: the behaviours of a dev alpha that differ from the last stable release, and what to do about each one
-source: pyproject.toml, ovos_utils/fakebus.py, ovos_utils/prometheus.py, ovos_utils/file_utils.py
+source: pyproject.toml, ovos_utils/fakebus.py, ovos_utils/prometheus.py, ovos_utils/file_utils.py, ovos_utils/ocp.py
 generated: no
 verify: python3 docs/check_page.py docs/prerelease-quirks.md && grep -q '"rich>=13.7"' pyproject.toml && grep -v '^verify:' docs/prerelease-quirks.md | grep -qF '`rich>=13.7`'
 see: index.md
@@ -31,6 +31,10 @@ This page lists the behaviours of a `dev` alpha that differ from the last stable
 ## Metrics
 
 - `ovos_utils.prometheus` serves the opt-in `/metrics` endpoint. Nothing records or listens until `OVOS_METRICS_ENABLED` is set. See [metrics.md](metrics.md).
+
+## OCP
+
+- `MediaEntry` and `PluginStream` have an `album` field, so `as_dict` always has an `album` key. The `album` key of `infocard` still holds the `skill_id`.
 
 ---
 [← Metrics](metrics.md) · [Home](index.md)
