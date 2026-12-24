@@ -442,6 +442,13 @@ try:
         def on_any_event(self, event):
             if event.is_directory:
                 return
+            if event.event_type == "moved":
+                # another file was renamed onto the watched file: its content
+                # is complete, and no "closed" event follows
+                if self._file_path and self._is_watched(event.dest_path):
+                    with self._lock:
+                        self._fire(event.dest_path)
+                return
             if not self._is_watched(event.src_path):
                 return
             with self._lock:
@@ -449,14 +456,17 @@ try:
                     if event.src_path in self._changed_files:
                         self._changed_files.discard(event.src_path)
                         # fire event, it is now safe
-                        try:
-                            self._callback(event.src_path)
-                        except Exception:
-                            LOG.exception("An error occurred handling file "
-                                          "change event callback")
+                        self._fire(event.src_path)
 
                 elif event.event_type in self._events:
                     self._changed_files.add(event.src_path)
+
+        def _fire(self, path):
+            try:
+                self._callback(path)
+            except Exception:
+                LOG.exception("An error occurred handling file "
+                              "change event callback")
 
 except ImportError:
     LOG.error("Failed to import watchdog module. FileWatcher will not be available. "
