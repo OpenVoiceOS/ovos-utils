@@ -17,6 +17,10 @@ _DEFAULT_TEST_CONFIG = {
 }
 
 
+# seconds without an answer after which an HTTP request gives up
+HTTP_TIMEOUT = 5
+
+
 def is_valid_ip(ip: str) -> bool:
     """
     Validate an IP address.
@@ -72,7 +76,7 @@ def get_external_ip() -> str:
     cfg = get_network_tests_config()
     try:
         resp = requests.get(cfg.get("ip_url") or
-                            _DEFAULT_TEST_CONFIG['ip_url'])
+                            _DEFAULT_TEST_CONFIG['ip_url'], timeout=HTTP_TIMEOUT)
         if resp.ok:
             return resp.text
         LOG.error(f"Got resp={resp.status_code}: {resp.text}")
@@ -107,21 +111,27 @@ def is_connected_dns(host: Optional[str] = None, port: int = 53,
     return False
 
 
-def is_connected_http(host: Optional[str] = None) -> bool:
+def is_connected_http(host: Optional[str] = None,
+                      timeout: float = HTTP_TIMEOUT) -> bool:
     """
     Check internet connection by connecting to some website
+
+    Args:
+        host: URL to ask. By default, the two URLs of the configuration are
+            asked one after the other.
+        timeout: seconds to wait for each address of a host
     Returns:
         True if connection attempt succeeded
     """
     if host is None:
         cfg = get_network_tests_config()
         return is_connected_http(cfg.get("web_url") or
-                                 _DEFAULT_TEST_CONFIG['web_url']) or \
+                                 _DEFAULT_TEST_CONFIG['web_url'], timeout=timeout) or \
             is_connected_http(cfg.get("web_url_secondary") or
-                              _DEFAULT_TEST_CONFIG['web_url_secondary'])
+                              _DEFAULT_TEST_CONFIG['web_url_secondary'], timeout=timeout)
 
     try:
-        status = requests.head(host).status_code
+        requests.head(host, timeout=timeout)
         return True
     except Exception:
         pass
@@ -155,7 +165,7 @@ def check_captive_portal(host: Optional[str] = None,
 
     try:
         # We need to check a site that doesn't use HTTPS
-        html_doc = requests.get(host).text
+        html_doc = requests.get(host, timeout=HTTP_TIMEOUT).text
         # If something different is in the html, we likely were redirected
         # to the portal page.
         if expected_text not in html_doc:
