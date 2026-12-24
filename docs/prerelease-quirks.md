@@ -26,6 +26,7 @@ This page lists the behaviours of a `dev` alpha that differ from the last stable
 ## Files
 
 - A `FileEventHandler` fires only for changes to its own file.
+- `FileWatcher` fires when another file of the same folder is renamed onto a watched file.
 - `FileWatcher` accepts a path that does not exist yet. It starts to watch when the file appears.
 
 ## Metrics

@@ -87,7 +87,7 @@ watcher = FileWatcher(
 watcher.shutdown()
 ```
 
-Fires the callback with the modified file path when a file is created or modified (closed after write). Optional `ignore_creation=True` skips creation events.
+Fires the callback with the modified file path when a file is created or modified (closed after write). Optional `ignore_creation=True` skips creation events. For a watched file, the callback also fires when another file of the same folder is renamed onto it. A program that saves in this way replaces the file in one step. A rename in a watched directory does not fire the callback.
 
 ---
 
