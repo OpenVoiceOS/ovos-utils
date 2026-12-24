@@ -103,7 +103,7 @@ from ovos_utils.network_utils import get_ip, is_connected_dns, is_connected_http
 | `get_ip() → str` | Local IPv4 address (without sending packets) |
 | `get_external_ip() → str` | Public IPv4 address via HTTP |
 | `is_connected_dns(host, port, timeout) → bool` | Check connectivity by TCP-connecting to a DNS server (default: Cloudflare/Google) |
-| `is_connected_http(host) → bool` | Check connectivity via HTTP HEAD request |
+| `is_connected_http(host, timeout=5) → bool` | Check connectivity via HTTP HEAD request. `timeout` is the number of seconds to wait for each address of a host |
 | `check_captive_portal(host, expected_text) → bool` | Detect captive portals by comparing HTTP response body |
 
 Default test URLs/IPs are read from `mycroft.conf["network_tests"]`. Built-in defaults:
