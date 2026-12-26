@@ -69,7 +69,7 @@ The base install does not have these packages.
 | :--- | :--- | :--- | :--- |
 | `OVOS_DEFAULT_LOG_NAME` | `LOG` | `OVOS` | The logger name |
 | `OVOS_DEFAULT_LOG_LEVEL` | `LOG` | `INFO` | The log level, until `init_service_logger()` reads the config |
-| `OVOS_CONFIG_BASE_FOLDER` | `LOG`; `PIDLock` through `ovos-config` | `mycroft` | The folder name under the XDG directories |
+| `OVOS_CONFIG_BASE_FOLDER` | `LOG`; `PIDLock` through `ovos-config` | `mycroft` | The folder name under the XDG state directory (`LOG`) and under the system temp directory (`PIDLock`) |
 | `OVOS_METRICS_ENABLED` | `ovos_utils.metrics` | `false` | `1`, `true`, `yes` or `on` turns on the histograms and the endpoint |
 | `OVOS_METRICS_HOST` | `ovos_utils.prometheus` | `127.0.0.1` | The address of the endpoint |
 | `OVOS_METRICS_PORT` | `ovos_utils.prometheus` | `9474` | The port of the endpoint |

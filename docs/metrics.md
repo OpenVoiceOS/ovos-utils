@@ -55,7 +55,7 @@ The endpoint answers `500` when one collector raises or two collectors give the 
 
 ## Add a collector from a plugin
 
-A plugin registers its collector in the `ovos.performance.metrics` entry point group. The server loads the group when it starts. It logs and skips a collector that it cannot import or call.
+A plugin registers its collector in the `ovos.performance.metrics` entry point group. The server loads the group when it starts. It logs and skips an entry point that it cannot import, or that is not callable. It does not skip a plugin collector that raises when the server calls it: the endpoint then answers `500`.
 
 ---
 [← Utilities](utilities.md) · [Home](index.md) · [Next →](prerelease-quirks.md)
