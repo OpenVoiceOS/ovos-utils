@@ -1,36 +1,40 @@
 # Prerelease quirks
 <!-- agent-hint
-covers: the behaviours of a dev alpha that differ from the last stable release, and what to do about each one
-source: pyproject.toml, ovos_utils/fakebus.py, ovos_utils/prometheus.py, ovos_utils/file_utils.py
+covers: the main behaviour differences between a dev prerelease and release 0.8.5
+source: pyproject.toml, ovos_utils/fakebus.py, ovos_utils/log.py, ovos_utils/events.py, ovos_utils/file_utils.py, ovos_utils/ocp.py, ovos_utils/skill_installer.py
 generated: no
-verify: python3 docs/check_page.py docs/prerelease-quirks.md && grep -q '"rich>=13.7"' pyproject.toml && grep -v '^verify:' docs/prerelease-quirks.md | grep -qF '`rich>=13.7`'
+verify: python3 docs/check_examples.py
 see: index.md
 -->
 
-This page lists the behaviours of a `dev` alpha that differ from the last stable release. Read it before you report a bug on an alpha. `CHANGELOG.md` lists each change by version.
+This page lists the main differences between a `dev` prerelease and release 0.8.5. Read it before you report a bug on a prerelease. [CHANGELOG.md](../CHANGELOG.md) lists each change by version.
 
 ## Dependencies
 
-- `ovos-utils` depends on `ovos-spec-tools`. `fakebus.Message` is a subclass of `ovos_spec_tools.Message`. The API does not change.
-- `json_database` 1.x is accepted.
-- No module imports `distutils`, so `ovos-utils` imports on Python 3.12 and later.
-- The `rich` requirement is `rich>=13.7`, with no upper bound. An environment with rich 14 or 15 resolves.
+- `ovos-utils` depends on `ovos-spec-tools` and `linguatag`.
+- The `json_database` requirement is `json_database>=0.10`, so 1.x is accepted.
+- The `rich` requirement is `rich>=13.7`, with no upper bound.
 
-## FakeBus
+## Bus
 
-- `AsyncFakeBus` is an asyncio form of `FakeBus`. See [fakebus.md](fakebus.md).
+- `AsyncFakeBus` is an asyncio form of `FakeBus`.
+- `FakeBus` delivers both topics of a bridged pair. A test that counts deliveries can see a second call. See [fakebus.md](fakebus.md#topic-bridges).
+- `FakeBus` reads the session before it calls the handlers.
+- `FakeMessage` is the `Message` class of `ovos-spec-tools`. It rejects `data` or `context` that is not a dictionary.
+- `EventContainer.remove()` removes only the handlers of that container.
 
-- `FakeBus` and `AsyncFakeBus` dispatch both spellings of a migrated topic and of an intent topic. A test that counts deliveries can see a second handler call. See [fakebus.md](fakebus.md#topic-bridges).
-- A second `on()` or `once()` with the same topic and handler does not add a listener. The handler fires once.
+## Services
 
-## Files
+- `ProcessStatus.unbind()` stops the status answers.
+- `ServiceInstaller` reads `data["service_name"]` to select one service.
+- `ovos_utils.prometheus` serves the opt-in `/metrics` endpoint. See [metrics.md](metrics.md).
+- A deprecation warning is logged one time in a process, for the first caller only. Release 0.8.5 logs it at each call.
 
-- A `FileEventHandler` fires only for changes to its own file.
-- `FileWatcher` accepts a path that does not exist yet. It starts to watch when the file appears.
+## Files and media
 
-## Metrics
-
-- `ovos_utils.prometheus` serves the opt-in `/metrics` endpoint. Nothing records or listens until `OVOS_METRICS_ENABLED` is set. See [metrics.md](metrics.md).
+- A `FileWatcher` for one file reacts only to that file.
+- `FileWatcher` accepts a file that does not exist yet, when its parent directory exists.
+- `MediaEntry.length` is in milliseconds. In release 0.8.5, it is in seconds.
 
 ---
 [← Metrics](metrics.md) · [Home](index.md)
