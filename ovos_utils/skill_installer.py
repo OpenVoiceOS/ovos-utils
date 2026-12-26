@@ -49,6 +49,7 @@ GGWave opcodes (audio-QR)
 ``RMSPIP:<service>:<pkg>``  → targeted uninstall from one service
 """
 import enum
+import re
 import shutil
 import sys
 from os.path import exists
@@ -59,7 +60,15 @@ import requests
 from combo_lock import NamedLock
 from ovos_bus_client import Message
 from ovos_config.config import Configuration
+from ovos_spec_tools.messages import SpecMessage
 from ovos_utils.log import LOG
+
+REQUEST_TIMEOUT = 10  # seconds, for every HTTP call
+
+# name, optional extras, then a version spec, a marker, a direct reference or nothing
+_REQUIREMENT_LINE = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9._-]*\s*(?:\[[^\]]*\])?\s*(?:[<>=!~;@(].*)?"
+)
 
 try:
     from packaging.requirements import Requirement
@@ -81,9 +90,14 @@ class InstallError(str, enum.Enum):
 class ServiceInstaller:
     """Pip installer bound to a single OVOS service process.
 
-    Listens on both the broadcast ``ovos.pip.install`` topic and the
-    service-specific ``ovos.pip.install.<service_name>`` topic so that each
-    containerised service can be updated independently.
+    Listens on ``ovos.pip.install`` and ``ovos.pip.uninstall``. A request
+    carrying ``data.service_name`` is acted on only by the service of that
+    name, so a containerised deployment can install a plugin into the
+    environment that loads it; a request without it reaches every installer.
+
+    The suffixed ``ovos.pip.install.<service_name>`` topics are the pre-spec
+    way of addressing one service. They still work and are logged as
+    deprecated: a topic carries no target, that is what the payload is for.
 
     Args:
         bus: Connected ``MessageBusClient`` (or compatible FakeBus).
@@ -117,6 +131,24 @@ class ServiceInstaller:
             .split("[")[0].split("!")[0].split(";")[0].strip() \
             .replace("_", "-").lower()
 
+    @staticmethod
+    def _is_constraints_text(lines: List[str]) -> bool:
+        """True when every line is blank, a comment, a pip option or a
+        requirement, and at least one line is a requirement.
+
+        A 200 answer from a captive portal, an empty body or a file of
+        comments would otherwise give an empty protected list.
+        """
+        has_requirement = False
+        for raw in lines:
+            line = re.split(r"(?:^|\s)#", raw, maxsplit=1)[0].strip()
+            if not line or line.startswith("-"):
+                continue
+            if not _REQUIREMENT_LINE.fullmatch(line):
+                return False
+            has_requirement = True
+        return has_requirement
+
     def __init__(
         self,
         bus,
@@ -124,28 +156,46 @@ class ServiceInstaller:
         config: Optional[dict] = None,
     ) -> None:
         self.service_name: str = service_name
-        self.config: dict = config or Configuration().get("skills", {}).get(
-            "installer", {}
-        )
+        self._config: Optional[dict] = config or None
         self.bus = bus
 
-        # Broadcast topics — every service with an installer will respond.
+        # The canonical topics. Addressing is in the payload: a request
+        # naming another service is ignored here (see _addressed_to_us).
         self.bus.on("ovos.pip.install", self.handle_install_python)
         self.bus.on("ovos.pip.uninstall", self.handle_uninstall_python)
 
-        # Targeted topics — only this service responds.
+        # Pre-spec suffixed topics, kept for one stable cycle so a client
+        # that has not moved to data.service_name keeps working.
         self.bus.on(
             f"ovos.pip.install.{self.service_name}",
-            self.handle_install_python,
+            self._handle_legacy_install,
         )
         self.bus.on(
             f"ovos.pip.uninstall.{self.service_name}",
-            self.handle_uninstall_python,
+            self._handle_legacy_uninstall,
         )
 
         LOG.info(
             f"ServiceInstaller registered for service '{self.service_name}'"
         )
+
+    @property
+    def config(self) -> dict:
+        """``skills.installer``, read when it is used.
+
+        Read at use rather than once at startup, so a change to the installer
+        settings (the constraints file, ``allow_alphas``) applies to the next
+        install without a restart. A non-empty config passed to the
+        constructor, or any config set later (an empty one included), is used
+        as given; ``None`` means the live configuration.
+        """
+        if self._config is not None:
+            return self._config
+        return Configuration().get("skills", {}).get("installer", {})
+
+    @config.setter
+    def config(self, value: Optional[dict]) -> None:
+        self._config = value
 
     def shutdown(self) -> None:
         """Unregister all message bus event handlers."""
@@ -153,12 +203,55 @@ class ServiceInstaller:
         self.bus.remove("ovos.pip.uninstall", self.handle_uninstall_python)
         self.bus.remove(
             f"ovos.pip.install.{self.service_name}",
-            self.handle_install_python,
+            self._handle_legacy_install,
         )
         self.bus.remove(
             f"ovos.pip.uninstall.{self.service_name}",
-            self.handle_uninstall_python,
+            self._handle_legacy_uninstall,
         )
+
+    # ------------------------------------------------------------------
+    # Addressing
+    # ------------------------------------------------------------------
+
+    def _addressed_to_us(self, message: Message) -> bool:
+        """Whether this installer should act on ``message``.
+
+        ``data.service_name`` names the one service a request is for. Absent,
+        every installer acts. Present and naming another service, this one
+        stays silent: it installs nothing and answers nothing, because a
+        refusal from every other installer on the bus would bury the real
+        answer in a burst the client cannot tell it from.
+
+        The comparison is exact. A service name is an identifier, not a
+        pattern.
+        """
+        target = message.data.get("service_name")
+        if target is None:
+            return True
+        if target == self.service_name:
+            return True
+        LOG.debug(f"{message.msg_type} is addressed to '{target}', "
+                  f"not '{self.service_name}'; ignoring")
+        return False
+
+    def _warn_deprecated_topic(self, message: Message) -> None:
+        LOG.warning(
+            f"'{message.msg_type}' addresses a service in the topic, which is "
+            f"a pre-spec form kept for one stable cycle. Emit "
+            f"'{message.msg_type.rsplit('.', 1)[0]}' with "
+            f"data.service_name='{self.service_name}' instead."
+        )
+
+    def _handle_legacy_install(self, message: Message) -> None:
+        """Serve the pre-spec ``ovos.pip.install.<service_name>`` topic."""
+        self._warn_deprecated_topic(message)
+        self.handle_install_python(message)
+
+    def _handle_legacy_uninstall(self, message: Message) -> None:
+        """Serve the pre-spec ``ovos.pip.uninstall.<service_name>`` topic."""
+        self._warn_deprecated_topic(message)
+        self.handle_uninstall_python(message)
 
     # ------------------------------------------------------------------
     # Audio feedback helpers
@@ -167,14 +260,14 @@ class ServiceInstaller:
     def play_error_sound(self) -> None:
         """Emit a message to play the configured error sound."""
         snd = self.config.get("sounds", {}).get("pip_error", "snd/error.mp3")
-        self.bus.emit(Message("mycroft.audio.play_sound", {"uri": snd}))
+        self.bus.emit(Message(SpecMessage.AUDIO_PLAY_SOUND, {"uri": snd}))
 
     def play_success_sound(self) -> None:
         """Emit a message to play the configured success sound."""
         snd = self.config.get("sounds", {}).get(
             "pip_success", "snd/acknowledge.mp3"
         )
-        self.bus.emit(Message("mycroft.audio.play_sound", {"uri": snd}))
+        self.bus.emit(Message(SpecMessage.AUDIO_PLAY_SOUND, {"uri": snd}))
 
     # ------------------------------------------------------------------
     # Constraints validation
@@ -190,7 +283,7 @@ class ServiceInstaller:
         if constraints.startswith("http"):
             LOG.debug(f"Constraints url: {constraints}")
             try:
-                response = requests.head(constraints)
+                response = requests.head(constraints, timeout=REQUEST_TIMEOUT)
                 if response.status_code != 200:
                     LOG.error(
                         f"Remote constraints file not accessible: {response.status_code}"
@@ -306,7 +399,21 @@ class ServiceInstaller:
 
         # Resolve protected package list from constraints.
         if constraints.startswith("http"):
-            cpkgs = requests.get(constraints).text.split("\n")
+            # The constraints list is the protected list: a failed fetch must
+            # never leave it empty.
+            try:
+                response = requests.get(constraints, timeout=REQUEST_TIMEOUT)
+            except requests.RequestException as e:
+                LOG.error(f"Error fetching remote constraints: {e}")
+                self.play_error_sound()
+                return False
+            if response.status_code != 200:
+                LOG.error(
+                    f"Remote constraints file not accessible: {response.status_code}"
+                )
+                self.play_error_sound()
+                return False
+            cpkgs = response.text.split("\n")
         elif exists(constraints):
             with open(constraints) as fh:
                 cpkgs = fh.read().split("\n")
@@ -319,6 +426,14 @@ class ServiceInstaller:
                 "ovos-bus-client",
                 "ovos-workshop",
             ]
+
+        if not self._is_constraints_text(cpkgs):
+            LOG.error(
+                "Constraints text is not a constraints file or lists no "
+                "requirement: the protected packages are unknown"
+            )
+            self.play_error_sound()
+            return False
 
         cpkgs = [
             self._get_canonical_name(p)
@@ -386,7 +501,9 @@ class ServiceInstaller:
     # ------------------------------------------------------------------
 
     def handle_install_python(self, message: Message) -> None:
-        """Handle ``ovos.pip.install`` or ``ovos.pip.install.<service>``."""
+        """Handle ``ovos.pip.install``, addressed by ``data.service_name``."""
+        if not self._addressed_to_us(message):
+            return
         if not self.config.get("allow_pip"):
             LOG.error(InstallError.DISABLED.value)
             self.play_error_sound()
@@ -422,7 +539,9 @@ class ServiceInstaller:
             )
 
     def handle_uninstall_python(self, message: Message) -> None:
-        """Handle ``ovos.pip.uninstall`` or ``ovos.pip.uninstall.<service>``."""
+        """Handle ``ovos.pip.uninstall``, addressed by ``data.service_name``."""
+        if not self._addressed_to_us(message):
+            return
         if not self.config.get("allow_pip"):
             LOG.error(InstallError.DISABLED.value)
             self.play_error_sound()

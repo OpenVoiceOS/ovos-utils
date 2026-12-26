@@ -1,203 +1,172 @@
 # Utilities
+<!-- agent-hint
+covers: the file, network, sound, thread, XDG, text, time and location helpers
+source: ovos_utils/file_utils.py, ovos_utils/network_utils.py, ovos_utils/sound.py, ovos_utils/thread_utils.py, ovos_utils/xdg_utils.py, ovos_utils/parse.py, ovos_utils/bracket_expansion.py, ovos_utils/time.py, ovos_utils/geolocation.py
+generated: no
+verify: python3 docs/check_examples.py
+see: metrics.md
+-->
 
-Reference for the remaining utility modules in `ovos_utils`.
+This page describes the helper modules that skills, plugins and services use most.
 
----
+## Files
 
-## File Utilities (`ovos_utils.file_utils`)
+`ovos_utils.file_utils` finds files and watches them.
 
-### Path and Directory Helpers
+| Function | Does |
+| :--- | :--- |
+| `get_temp_path(*parts)` | Returns a path in the system temp directory and creates nothing |
+| `get_cache_directory(folder)` | Creates and returns a cache directory. On Linux, `memory_tempfile` puts it in RAM when installed. |
+| `ensure_directory_exists(directory, domain)` | Creates a missing directory with mode `0777` |
+| `to_alnum(skill_id)` | Replaces each character that is not a letter or a digit with `_` |
+| `resolve_resource_file(res_name, config=config)` | Finds a resource file, or returns `None` |
+| `read_vocab_file(path)` | Reads a `.voc` file and expands each line |
+| `load_vocabulary(basedir, skill_id)` | Reads all `.voc` files under a directory |
+| `read_value_file(filename, delim)` | Reads a two-column CSV file into a dictionary |
+| `read_translated_file(filename, data)` | Reads lines and fills each `{key}` |
 
-#### `get_temp_path(*args) → str`
+`resolve_resource_file()` looks for the path as given, then in `~/.mycroft/`, then in the `data_dir` of the config. The default `data_dir` is `/opt/mycroft`. Last, it looks in the `res` folder of `ovos-workshop`, `ovos-gui` and `mycroft`, when installed.
 
-Return a path inside the system temp directory without creating it:
+`load_regex_from_file()` always fails, and `load_regex()` fails on a directory that has `.rx` files. Both need a module that this package does not have.
 
-```python
-from ovos_utils.file_utils import get_temp_path
-
-path = get_temp_path("mycroft", "audio", "example.wav")
-# → "/tmp/mycroft/audio/example.wav"
-```
-
-#### `get_cache_directory(folder) → str`
-
-Return a cache directory path, preferring RAM (`/dev/shm`-based via `memory_tempfile`) on Linux. Creates the directory.
-
-#### `ensure_directory_exists(directory, domain=None) → str`
-
-Create `directory` (and optional `domain` subdirectory) with `0o777` permissions.
-
-#### `to_alnum(skill_id) → str`
-
-Convert a skill ID to alphanumeric characters only (non-alphanumeric → `_`).
-
-### Resource Resolution
-
-#### `resolve_ovos_resource_file(res_name, extra_res_dirs) → Optional[str]`
-
-Locate a bundled resource file by searching in order:
-1. Absolute path (if already absolute)
-2. `extra_res_dirs`
-3. `ovos_utils/res/`
-4. `ovos_workshop/res/`
-5. `ovos_gui/res/`
-6. `mycroft/res/` (legacy)
-
-#### `resolve_resource_file(res_name, root_path, config) → Optional[str]`
-
-Locate a resource file by searching:
-1. Absolute path
-2. `~/.mycroft/<res_name>`
-3. `<data_dir>/<res_name>` (from config)
-4. `resolve_ovos_resource_file()`
-
-### Vocab / Regex Loading
-
-| Function | Description |
-|---|---|
-| `read_vocab_file(path) → List[List[str]]` | Read a `.voc` file, expanding `{alt1\|alt2}` templates |
-| `load_regex_from_file(path, skill_id) → List[str]` | Load regexes from a `.rx` file, munging skill ID |
-| `load_vocabulary(basedir, skill_id) → dict` | Load all `.voc` files from a directory tree |
-| `load_regex(basedir, skill_id) → List[str]` | Load all `.rx` files from a directory |
-| `read_value_file(filename, delim) → OrderedDict` | Read a 2-column CSV as key-value pairs |
-| `read_translated_file(filename, data) → List[str]` | Read a file with `{key}` substitutions |
-
-### `FileWatcher`
-
-Watch files or directories for changes using `watchdog`:
+### FileWatcher
 
 ```python
+import os
 from ovos_utils.file_utils import FileWatcher
 
-watcher = FileWatcher(
-    files=["~/.config/mycroft/mycroft.conf"],
-    callback=lambda path: print(f"Changed: {path}"),
-    recursive=False,
-    ignore_creation=True,
-)
-
-# Later:
+path = os.path.expanduser("~/.config/mycroft/mycroft.conf")
+watcher = FileWatcher([path], callback=print)
 watcher.shutdown()
 ```
 
-Fires the callback with the modified file path when a file is created or modified (closed after write). Optional `ignore_creation=True` skips creation events.
+The callback gets the path of the changed file. It runs on the close event that follows a create or a modify event. With `ignore_creation=True`, a create event does not count.
 
----
+A path can be a directory: then each file in it counts, and `recursive=True` adds its subdirectories. A file that does not exist yet is watched when its parent directory exists. A rename onto a watched file does not run the callback.
 
-## Network Utilities (`ovos_utils.network_utils`)
+## Network
 
-```python
-from ovos_utils.network_utils import get_ip, is_connected_dns, is_connected_http
-```
+`ovos_utils.network_utils` checks addresses and connections.
 
-| Function | Description |
-|---|---|
-| `is_valid_ip(ip) → bool` | Validate an IPv4 or IPv6 address string |
-| `get_ip() → str` | Local IPv4 address (without sending packets) |
-| `get_external_ip() → str` | Public IPv4 address via HTTP |
-| `is_connected_dns(host, port, timeout) → bool` | Check connectivity by TCP-connecting to a DNS server (default: Cloudflare/Google) |
-| `is_connected_http(host) → bool` | Check connectivity via HTTP HEAD request |
-| `check_captive_portal(host, expected_text) → bool` | Detect captive portals by comparing HTTP response body |
+| Function | Returns |
+| :--- | :--- |
+| `is_valid_ip(ip)` | True for an IPv4 or IPv6 address |
+| `get_ip()` | The local IPv4 address, or `127.0.0.1` |
+| `get_external_ip()` | The public address from a web service, or `0.0.0.0` |
+| `is_connected_dns(host, port, timeout)` | True when a TCP connection opens |
+| `is_connected_http(host)` | True when the server answers a `HEAD` request, with any status |
+| `check_captive_portal(host, expected_text)` | True when the page does not hold the expected text |
 
-Default test URLs/IPs are read from `mycroft.conf["network_tests"]`. Built-in defaults:
+With no `host`, `is_connected_dns()` tries the two DNS servers on port 53 with a 3 second timeout. It then ignores `port` and `timeout`. `get_external_ip()`, `is_connected_http()` and `check_captive_portal()` set no time limit.
 
-```python
+With `ovos-config`, the `network_tests` section of `mycroft.conf` sets the servers. These are the defaults:
+
+```json
 {
-    "ip_url": "https://api.ipify.org",
-    "dns_primary": "1.1.1.1",
-    "dns_secondary": "8.8.8.8",
-    "web_url": "http://nmcheck.gnome.org/check_network_status.txt",
-    "web_url_secondary": "https://checkonline.home-assistant.io/online.txt",
-    "captive_portal_url": "http://nmcheck.gnome.org/check_network_status.txt",
-    "captive_portal_text": "NetworkManager is online"
+  "ip_url": "https://api.ipify.org",
+  "dns_primary": "1.1.1.1",
+  "dns_secondary": "8.8.8.8",
+  "web_url": "http://nmcheck.gnome.org/check_network_status.txt",
+  "web_url_secondary": "https://checkonline.home-assistant.io/online.txt",
+  "captive_portal_url": "http://nmcheck.gnome.org/check_network_status.txt",
+  "captive_portal_text": "NetworkManager is online"
 }
 ```
 
-> `is_connected()` is deprecated — use `is_connected_http()` or `is_connected_dns()` directly.
+## Sound
 
----
-
-## Sound (`ovos_utils.sound`)
+`play_audio(uri, play_cmd=None, environment=None)` starts a player in the background. It returns the `Popen` object, or `None` on failure.
 
 ```python
-from ovos_utils.sound import play_audio, get_sound_duration
+from ovos_utils.sound import get_sound_duration, play_audio
+
+process = play_audio("/path/to/sound.wav")
+seconds = get_sound_duration("/path/to/sound.wav")
 ```
 
-### `play_audio(uri, play_cmd=None, environment=None) → Optional[subprocess.Popen]`
+`play_audio()` selects the command in this order:
 
-Play an audio file in a background subprocess. Returns the `Popen` object on success, `None` on failure.
+1. The `play_cmd` argument. A `%1` word in it is the file.
+2. For an OGG, WAV or MP3 file, `play_ogg_cmdline`, `play_wav_cmdline` or `play_mp3_cmdline` of the config.
+3. The first player that it finds: `play` (sox), `ogg123` for OGG, `pw-play`, `paplay` or `aplay` for WAV, `mpg123`.
 
-Player selection (if `play_cmd` not specified):
-1. Check `mycroft.conf` for `play_ogg_cmdline` / `play_wav_cmdline` / `play_mp3_cmdline`
-2. Auto-detect: `sox play` → `ogg123` → `pw-play` → `paplay` / `aplay` → `mpg123`
+When `tts.pulse_duck` is true, the player gets `PULSE_PROP=media.role=phone`.
 
-Supports PulseAudio ducking: if `mycroft.conf["tts"]["pulse_duck"]` is `True`, sets `PULSE_PROP=media.role=phone` in the subprocess environment.
+`get_sound_duration(path, base_dir)` returns seconds. It reads WAV files itself and needs `ffprobe` or `mediainfo` for other formats. It uses `base_dir` for a path that starts with `snd/`.
 
-### `get_sound_duration(path, base_dir) → float`
+## Threads
 
-Return sound duration in seconds. Supports WAV natively (via `wave` stdlib). For other formats, requires `ffprobe` or `mediainfo` on `PATH`.
+| Function | Does |
+| :--- | :--- |
+| `create_daemon(target, args, kwargs, autostart)` | Returns a daemon `Thread` |
+| `create_killable_daemon(target, args, kwargs, autostart)` | Returns a daemon `KThread` that you can kill |
+| `wait_for_exit_signal()` | Blocks until `SIGINT` or `SIGTERM`. Call it from the main thread. |
 
----
-
-## Thread Utilities (`ovos_utils.thread_utils`)
-
-```python
-from ovos_utils.thread_utils import create_daemon, wait_for_exit_signal
-```
-
-### `create_daemon(target, args, kwargs, autostart) → Thread`
-
-Create and optionally start a daemon `threading.Thread`.
-
-### `create_killable_daemon(target, args, kwargs, autostart) → kthread.KThread`
-
-Create and optionally start a killable daemon thread (`kthread.KThread`). Supports forceful termination.
-
-### `wait_for_exit_signal()`
-
-Block the calling thread until `SIGTERM` or `SIGINT` is received. Used by OVOS service entry points to keep the main thread alive:
-
-```python
-from ovos_utils.thread_utils import wait_for_exit_signal
-
-# Start services in daemon threads, then block:
-wait_for_exit_signal()
-```
-
-### `@threaded_timeout(timeout)`
-
-Decorator that runs the decorated function in a background thread with a timeout. Raises `Exception` if the timeout is exceeded:
+`@threaded_timeout(timeout)` runs a function on a thread. The default timeout is 5 seconds. After the timeout, the caller gets an `Exception`, but the function continues to run.
 
 ```python
 from ovos_utils.thread_utils import threaded_timeout
 
 @threaded_timeout(timeout=10)
 def slow_operation():
-    ...
+    pass
 ```
 
----
-
-## XDG Utilities (`ovos_utils.xdg_utils`)
-
-XDG Base Directory Specification helpers. All functions return `Path` objects (or `None` for `xdg_runtime_dir()`).
+## XDG directories
 
 ```python
-from ovos_utils.xdg_utils import xdg_config_home, xdg_data_home, xdg_cache_home
+from ovos_utils.xdg_utils import xdg_config_home
 
-config_dir = xdg_config_home() / "mycroft"   # ~/.config/mycroft
-data_dir = xdg_data_home() / "mycroft"       # ~/.local/share/mycroft
-cache_dir = xdg_cache_home() / "mycroft"     # ~/.cache/mycroft
+config_dir = xdg_config_home() / "mycroft"
 ```
 
-| Function | Env var | Default |
-|---|---|---|
+| Function | Variable | Default |
+| :--- | :--- | :--- |
 | `xdg_config_home()` | `XDG_CONFIG_HOME` | `~/.config` |
 | `xdg_data_home()` | `XDG_DATA_HOME` | `~/.local/share` |
 | `xdg_cache_home()` | `XDG_CACHE_HOME` | `~/.cache` |
 | `xdg_state_home()` | `XDG_STATE_HOME` | `~/.local/state` |
 | `xdg_runtime_dir()` | `XDG_RUNTIME_DIR` | `None` |
-| `xdg_config_dirs()` | `XDG_CONFIG_DIRS` | `[/etc/xdg]` |
-| `xdg_data_dirs()` | `XDG_DATA_DIRS` | `[/usr/local/share, /usr/share]` |
+| `xdg_config_dirs()` | `XDG_CONFIG_DIRS` | `/etc/xdg` |
+| `xdg_data_dirs()` | `XDG_DATA_DIRS` | `/usr/local/share` and `/usr/share` |
 
-Environment variable values are only used if they are absolute paths; relative paths fall back to the default.
+The functions return `Path` objects, or lists of them. A variable counts only when it holds an absolute path.
+
+## Text
+
+```python
+from ovos_utils.bracket_expansion import expand_slots
+from ovos_utils.parse import match_one
+
+name, score = match_one("kitchen lamp", ["kitchen light", "bed lamp"])
+sentences = expand_slots("(turn|switch) on the {thing}",
+                         {"thing": ["light", "fan"]})
+```
+
+`match_one()` returns the best choice and its score from 0 to 1. `match_all()` returns all choices, best first. For a dictionary of choices, they compare the keys and return the values. The default strategy is `SIMPLE_RATIO`. Without `rapidfuzz`, each other strategy falls back to it and logs an error ([#525](https://github.com/OpenVoiceOS/ovos-utils/issues/525)).
+
+`expand_slots()` expands the `(a|b)` and `[optional]` parts, then fills each `{slot}` with each value.
+
+## Time
+
+| Function | Returns |
+| :--- | :--- |
+| `now_local(tz)` | The current time in `tz`, or in the configured time zone |
+| `now_utc()` | The current time in UTC |
+| `to_utc(dt)`, `to_local(dt)`, `to_system(dt)` | `dt` in UTC, in the configured zone, or in the system zone |
+
+The configured time zone comes from `ovos-config`. Without it, it is the system time zone. A `datetime` with no time zone is read in the configured time zone.
+
+## Location
+
+| Function | Looks up |
+| :--- | :--- |
+| `get_geolocation(location, lang, timeout)` | A place name, with Nominatim of OpenStreetMap |
+| `get_reverse_geolocation(lat, lon, lang, timeout)` | Coordinates, with Nominatim |
+| `get_ip_geolocation(ip, lang, timeout)` | An IP address, with `ip-api.com` over plain HTTP ([#297](https://github.com/OpenVoiceOS/ovos-utils/issues/297)) |
+| `get_timezone(lat, lon)` | The time zone of coordinates, with no network request |
+
+The three network lookups return a dictionary with `city`, `coordinate` and `timezone`. The `state` is inside `city`, and the `country` is inside `state`. They keep results in a cache that is cleared each 600 seconds. A failed request raises `ConnectionError`, and an empty result raises `ValueError`.
+
+---
+[← Media types](media.md) · [Home](index.md) · [Next →](metrics.md)

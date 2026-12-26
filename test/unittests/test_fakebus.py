@@ -57,9 +57,27 @@ class TestFakeMessage(unittest.TestCase):
         self.assertEqual(resp.msg_type, "my.request.response")
         self.assertEqual(resp.data["result"], "ok")
 
+    def test_publish_emits_deprecation_warning(self) -> None:
+        """``publish`` is not part of OVOS-MSG-1 and is scheduled for
+        removal — every call must fire a DeprecationWarning."""
+        import warnings
+        msg = self._make_message("pub.type", {}, {"source": "x"})
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            msg.publish("new.type", {"payload": 1})
+        deps = [w for w in caught
+                if issubclass(w.category, DeprecationWarning)
+                and "publish" in str(w.message)]
+        self.assertTrue(deps,
+                        "FakeMessage.publish() did not emit a "
+                        "DeprecationWarning")
+
     def test_publish(self) -> None:
         msg = self._make_message("pub.type", {}, {"target": "skill", "source": "x"})
-        published = msg.publish("new.type", {"payload": 1})
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            published = msg.publish("new.type", {"payload": 1})
         self.assertNotIn("target", published.context)
         self.assertEqual(published.data["payload"], 1)
 
@@ -73,11 +91,28 @@ class TestFakeMessage(unittest.TestCase):
         m2 = self._make_message("type.b", {"x": 1})
         self.assertNotEqual(m1, m2)
 
-    def test_deserialize_empty_type(self) -> None:
-        import json
-        raw = json.dumps({"type": "", "data": {}, "context": {}})
-        msg = FakeMessage.deserialize(raw)
-        self.assertEqual(msg.msg_type, "")
+
+class TestFakeBusMalformedFrames(unittest.TestCase):
+    """A malformed frame (OVOS-MSG-1 §7) never reaches a handler."""
+
+    def test_emit_of_an_empty_type_raises_and_delivers_nothing(self) -> None:
+        from ovos_spec_tools.message import MalformedMessage
+        bus = FakeBus()
+        got = []
+        bus.on("", got.append)
+        bus.on("message", got.append)
+        with self.assertRaises(MalformedMessage):
+            bus.emit(FakeMessage("", {}))
+        self.assertEqual(got, [])
+
+    def test_on_message_discards_a_malformed_frame(self) -> None:
+        bus = FakeBus()
+        got = []
+        bus.on("message", got.append)
+        for frame in ('{"data": {}}', "not json", "[1, 2]"):
+            with self.subTest(frame=frame):
+                self.assertIs(bus.on_message(frame), False)
+        self.assertEqual(got, [])
 
 
 class TestFakeBus(unittest.TestCase):

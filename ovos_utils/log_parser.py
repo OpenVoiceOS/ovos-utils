@@ -11,7 +11,7 @@ from rich.console import Console
 from rich.style import Style
 from rich.table import Table
 import pydoc
-from combo_lock import ComboLock
+from combo_lock import NamedLock
 
 try:
     from ovos_config import Configuration
@@ -25,7 +25,7 @@ from ovos_utils.log import get_log_path, get_log_paths, get_available_logs
 
 
 TIME_FORMAT = '%Y-%m-%d %H:%M:%S.%f'
-LOGLOCK = ComboLock("ovos_logs_console_script")
+LOGLOCK = NamedLock("ovos_logs_console_script")
 
 
 @dataclass
@@ -150,7 +150,7 @@ class OVOSLogParser:
             data['timestamp'] = datetime.strptime(data['timestamp'], TIME_FORMAT)
             return LogLine(**data)
         
-        data["timestamp"] = last_timestamp or ""
+        data["timestamp"] = last_timestamp
         data["message"] = log_line
         return LogLine(**data)
     
@@ -276,7 +276,7 @@ def valid_log(logs, paths):
 
 def parse_time(time_str):
     try:
-        time = parse(time_str)
+        time = parse(time_str, dayfirst=date_format != "YMD", yearfirst=date_format == "YMD")
     except ValueError:
         return None
     return time
@@ -328,7 +328,7 @@ def ovos_logs():
 @ovos_logs.command()
 @click.option("--start", "-s", help=STARTTIMEHELP)
 @click.option("--until", "-u", help=f"end time of the log slice [default: now]")
-@click.option("--logs", "-l", multiple=True, default=get_available_logs(), help=LOGSOPTHELP, show_default=True)
+@click.option("--logs", "-l", multiple=True, help=LOGSOPTHELP)
 @click.option("--paths", "-p", multiple=True, default=get_log_paths(), help=f"the directory logs reside in", show_default=True)
 @click.option("--file", "-f", is_flag=False, flag_value=get_timestamped_filename("slice", "log"),
               default=None, help=f"output as file (if flagged, but not specified: {get_timestamped_filename('slice', 'log')})")
@@ -374,7 +374,7 @@ def slice(start, until, logs, paths, file):
             continue
         _templog[service] = []
         for log in OVOSLogParser.parse_file(logfile):
-            if start <= log.timestamp < end:
+            if log.timestamp is not None and start <= log.timestamp < end:
                 if isinstance(log, Traceback):
                     _templog[service].extend(log.to_loglines())
                 else:
@@ -451,7 +451,7 @@ def slice(start, until, logs, paths, file):
 @click.option("--debug", "-d", is_flag=True, help="display debug messages")
 @click.option("--start", "-s", help=STARTTIMEHELP)
 @click.option("--until", "-u", help=f"end time of the log slice [default: now]")
-@click.option("--logs", "-l", multiple=True, default=get_available_logs(), help=LOGSOPTHELP, show_default=True)
+@click.option("--logs", "-l", multiple=True, help=LOGSOPTHELP)
 @click.option("--paths", "-p", multiple=True, type=click.Path(), default=get_log_paths(), help=f"the directory logs reside in", show_default=True)
 @click.option("--file", "-f", is_flag=False, type=click.Path(), flag_value=get_timestamped_filename("list", "log"), default=None,
               help=f"output as file (if flagged, but not specified: {get_timestamped_filename('list', 'log')})")
@@ -605,7 +605,7 @@ def show(log, paths):
 @ovos_logs.command()
 @click.option("--size", "-s", is_flag=False, flag_value=None, default=0, help="truncate logs to a given size (in bytes)")
 @click.option("--date", "-d", help="truncate logs to a given date")
-@click.option("--logs", "-l", multiple=True, default=get_available_logs(), help=LOGSOPTHELP, show_default=True)
+@click.option("--logs", "-l", multiple=True, help=LOGSOPTHELP)
 @click.option("--paths", "-p", multiple=True, type=click.Path(), default=get_log_paths(), help=f"the directory logs reside in", show_default=True)
 def reduce(size, date, logs, paths):
     """\b
