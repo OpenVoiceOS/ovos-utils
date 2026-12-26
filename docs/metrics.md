@@ -3,74 +3,59 @@
 covers: how to time code and turn on the opt-in metrics endpoint
 source: ovos_utils/metrics.py, ovos_utils/prometheus.py
 generated: no
-verify: python3 docs/check_page.py docs/metrics.md
+verify: python3 docs/check_examples.py
 see: prerelease-quirks.md
 -->
 
-**Modules:** `ovos_utils.metrics`, `ovos_utils.prometheus`
+`ovos_utils.metrics` and `ovos_utils.prometheus` give latency histograms and a `/metrics` endpoint in the Prometheus text format. Any OVOS process can use them.
 
-Latency histograms, a Prometheus text renderer, an opt-in scrape endpoint and
-plugin collector discovery, with no dependencies beyond the standard library.
-Any OVOS process (core, audio, the listener) can use them; none needs its own
-metrics server or its own copy of the histogram.
+Metrics are off by default. `OVOS_METRICS_ENABLED=true` turns on the recording and the endpoint. `OVOS_METRICS_HOST` (default `127.0.0.1`) and `OVOS_METRICS_PORT` (default `9474`) set the address of the endpoint.
 
-Metrics are off by default. `OVOS_METRICS_ENABLED=true` switches on both the
-recording done by `LatencyHistogram` and the scrape endpoint, so a process that
-never asked for metrics does not accumulate counters nobody can read.
-`OVOS_METRICS_HOST` (default `127.0.0.1`) and `OVOS_METRICS_PORT` (default
-`9474`) choose where the endpoint listens.
-
----
-
-## `LatencyHistogram`
+## Time code
 
 ```python
 from ovos_utils.metrics import LatencyHistogram
 
 STAGE = LatencyHistogram("ovos_audio_playback_start_ms")
 
-with STAGE.measure() as measurement:   # records on exit, even on an exception
-    ...
-    measurement.pause()                # exclude nested work from the timing
-    ...
+with STAGE.measure() as measurement:
+    measurement.pause()   # do not count the next part
     measurement.resume()
 
 @STAGE.timed
-def handler(): ...
+def handler():
+    pass
 ```
 
-`observe_ms(value)` records one finite, non-negative duration, and does nothing
-while recording is off. `snapshot()` returns a detached mapping with `name`,
-`count`, `sum_ms` and cumulative `buckets` (`le_<bound>` and `inf`). Pass
-`enabled=callable` to decide recording yourself instead of `OVOS_METRICS_ENABLED`.
-`metrics_enabled()`, `metrics_recording_enabled()` (cached) and
-`reset_metrics_recording_cache()` (for tests) expose the switch.
+`measure()` records the time when the block ends, also after an exception.
 
-## Exposing metrics
+`observe_ms(value)` records one duration in milliseconds. It does nothing while recording is off. A negative value counts as zero. A value that is not finite raises `ValueError`.
+
+`snapshot()` returns `name`, `count`, `sum_ms` and the cumulative `buckets`. The `enabled` argument of the constructor takes a function that decides if the histogram records.
+
+`Stopwatch` in the same module measures one duration with `start()` and `stop()`. It does not add to a histogram.
+
+## Serve the metrics
 
 ```python
+from ovos_utils.metrics import LatencyHistogram
 from ovos_utils.prometheus import start_metrics_server, stop_metrics_server
 
+STAGE = LatencyHistogram("ovos_audio_playback_start_ms")
+
 server = start_metrics_server([("audio", lambda: {STAGE.name: STAGE.snapshot()})])
-...
 stop_metrics_server(server)
 ```
 
-`start_metrics_server(collectors)` returns the server, or `None` when metrics
-are off or the listener could not start. It never raises: a bad
-`OVOS_METRICS_PORT` or a port already in use is logged and the endpoint stays
-off, because a scrape endpoint must not stop the process it observes.
+`start_metrics_server()` returns `None` when metrics are off or the endpoint cannot start. It logs a bad port or a port in use and does not raise.
 
-A *collector* is a callable returning `{metric_name: snapshot}`. A snapshot is a
-histogram snapshot, or `{"type": "counter", "value": n}` (the name must end in
-`_total`). A name ending `_ms` is exported as `_seconds`.
+A collector is a function that returns `{metric_name: snapshot}`. A snapshot is a histogram snapshot, or `{"type": "counter", "value": n}`. A counter name must end in `_total`. A name that ends in `_ms` is served as `_seconds`.
 
-## Plugin collectors
+The endpoint answers `500` when one collector raises or two collectors give the same name.
 
-A plugin adds its collector to the `ovos.performance.metrics` entry-point group;
-`load_metric_collectors()` finds it when the server starts. A collector that
-cannot be imported, or is not callable, is logged and skipped: a metrics extra
-costs only its own metrics, never the service.
+## Add a collector from a plugin
+
+A plugin registers its collector in the `ovos.performance.metrics` entry point group. The server loads the group when it starts. It logs and skips a collector that it cannot import or call.
 
 ---
 [← Utilities](utilities.md) · [Home](index.md) · [Next →](prerelease-quirks.md)
