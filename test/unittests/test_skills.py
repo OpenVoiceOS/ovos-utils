@@ -14,6 +14,9 @@
 
 """Unit tests for ovos_utils.skills module."""
 
+import os
+import subprocess
+import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -21,23 +24,43 @@ from unittest.mock import MagicMock, patch
 class TestGetNonProperties(unittest.TestCase):
     """Tests for the get_non_properties helper function."""
 
-    def test_returns_set(self) -> None:
-        """get_non_properties should return a set."""
+    def test_the_order_is_the_one_of_the_source(self) -> None:
+        """Own names first, then the base classes; a name counts once."""
         from ovos_utils.skills import get_non_properties
 
-        class SimpleClass:
-            def regular_method(self):
+        class Base:
+            def zulu(self):
                 pass
 
-            @property
-            def my_prop(self):
-                return 1
+            def alpha(self):
+                pass
 
-        result = get_non_properties(SimpleClass())
-        self.assertIsInstance(result, set)
+        class Child(Base):
+            def yankee(self):
+                pass
+
+            def alpha(self):
+                pass
+
+            def bravo(self):
+                pass
+
+        names = [n for n in get_non_properties(Child()) if not n.startswith("__")]
+        self.assertEqual(names, ["yankee", "alpha", "bravo", "zulu"])
+
+    def test_every_process_sees_the_same_order(self) -> None:
+        """Python hashes strings with another seed in each process."""
+        code = ("from ovos_utils.skills import get_non_properties\n"
+                "Skill = type('Skill', (), {f'handler_{i}': len for i in range(20)})\n"
+                "print([n for n in get_non_properties(Skill()) if n.startswith('handler')])")
+        orders = {subprocess.run([sys.executable, "-c", code], check=True, text=True,
+                                 stdout=subprocess.PIPE,
+                                 env={**os.environ, "PYTHONHASHSEED": seed}).stdout
+                  for seed in ("1", "2")}
+        self.assertEqual(orders, {f"{[f'handler_{i}' for i in range(20)]}\n"})
 
     def test_excludes_properties(self) -> None:
-        """Properties should not appear in the returned set."""
+        """Properties should not appear in the result."""
         from ovos_utils.skills import get_non_properties
 
         class WithProp:
