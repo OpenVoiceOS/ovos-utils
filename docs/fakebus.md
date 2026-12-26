@@ -59,12 +59,16 @@ Two bridges deliver one `emit()` on a second topic.
 
 Two switches control the bridges. The spec topic of a pair is the `ovos.*` topic, or the intent topic with no `.intent` suffix. `modernize` delivers a legacy topic on its spec topic too. `emit_legacy` delivers a spec topic on its legacy topic too.
 
+A third pair goes in one direction only. `emit_legacy` delivers `<skill_id>:stop` on `<skill_id>.stop`, and `<skill_id>.stop` has no copy. The intent topic bridge does not apply to the reserved names `converse`, `response`, `stop`, `fallback` and `common_query`.
+
 Each switch is a keyword argument of `FakeBus`. With no argument, `FakeBus` reads `OVOS_BUS_MODERNIZE` or `OVOS_BUS_EMIT_LEGACY`. With no variable, it reads `websocket.modernize` or `websocket.emit_legacy` through `ovos-config`. The default is on.
 
 Know these limits before you write a test:
 
-- One handler that you add on both topics of a pair runs one time for each event.
-- All handlers of the two intent topics share one guard. When both topics have handlers, only the handlers of the emitted topic run.
+- One handler that you add on both topics of a pair runs one time when the guard drops the copy. The guard drops a copy with the same payload and context that arrives less than 1 second after the original.
+- It runs two times when the payload changes shape, such as `detach_intent` and `ovos.intent.deregister`. A first call of 1 second or more, or a handler that changes the message in place, has the same result.
+- It runs two times for a `<skill_id>:stop` event, because `<skill_id>.stop` has no guard.
+- All handlers of the two intent topics share one guard. When both topics have handlers and the guard drops the copy, only the handlers of the emitted topic run.
 - A copy does not run the `"message"` handlers. Listen on the spec topic when the copy matters.
 - One `FakeBus` is one bus connection. A test observer on it shares the guard of the code under test.
 

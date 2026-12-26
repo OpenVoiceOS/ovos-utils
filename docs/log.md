@@ -100,7 +100,7 @@ def legacy_option():
     log_deprecation("The option is deprecated", "2.0.0")
 ```
 
-The warning names the version and the first caller outside the module of the old code. The same warning from the same caller is logged one time only. All warnings go to the logger `<LOG.name>.deprecation`, so you can filter them by name.
+The warning names the version and the first caller outside the module of the old code. A deprecated function, or a `log_deprecation()` line with a fixed message, gives its warning one time in a process. The warning names only the first caller. All warnings go to the logger `<LOG.name>.deprecation`, so you can filter them by name.
 
 ## Find log files
 

@@ -55,6 +55,7 @@ The base install does not have these packages.
 | `gui`, `skills` and `device_input` | `ovos-bus-client` | yes |
 | `skill_installer` | `ovos-bus-client` and `ovos-config` | yes |
 | `oauth` | `ovos-config`; token refresh also needs `oauthlib` | yes |
+| `smtp_utils`: `send_email()` | `ovos-config` | yes |
 | `geolocation`: all lookups except `get_ip_geolocation()` | `timezonefinder` | yes |
 | `parse`: each strategy except `SIMPLE_RATIO` | `rapidfuzz` | yes |
 | `ocp`: stream extraction | `ovos-plugin-manager` | yes |

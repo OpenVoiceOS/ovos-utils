@@ -51,7 +51,7 @@ Then any client of the bus can install and remove packages.
 | `constraints` | The `constraints-stable.txt` file of `ovos-releases` | A file path or URL, given to the install with `-c` |
 | `allow_alphas` | `false` | Adds `--pre` to the install |
 | `break_system_packages` | `false` | Adds `--break-system-packages` |
-| `sounds.pip_error` | `snd/error.mp3` | The sound after a failure |
+| `sounds.pip_error` | `snd/error.mp3` | The sound after a failure. The error `no packages to install` has no sound. |
 | `sounds.pip_success` | `snd/acknowledge.mp3` | The sound after a success |
 
 The keys are in `skills.installer`. The installer reads them at each request. A non-empty `config` argument of the constructor takes their place.

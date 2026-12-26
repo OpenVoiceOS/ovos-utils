@@ -33,13 +33,13 @@ ruff check . --exclude _gh_automations
 python3 docs/check_examples.py
 ```
 
-CI (`lint.yml`) runs `ruff check` through the shared workflow. `docs/check_examples.py` compares the tables in the docs with the source. No workflow runs it.
+CI (`lint.yml`) runs `ruff check` through the shared workflow. `docs/check_examples.py` compares most tables in the docs with the source. It does not compare the optional dependency table or most function tables. No workflow runs it.
 
 ## Rules
 
 - Open pull requests against `dev`, as drafts until CI passes. Never push to `dev` or `master`.
 - Use conventional commits. Use `feat:` only for a change that a user or a consumer can see.
-- Do not edit `ovos_utils/version.py`. CI sets the version from the commit history.
+- Do not edit `ovos_utils/version.py`. CI sets the version from the labels of the merged pull requests. `conventional-label.yaml` adds these labels to a pull request.
 - Pull requests are squash-merged. Do not squash by hand.
 - Put an AI disclosure at the top of each PR and issue that an agent writes. Name the exact model and say that no human reviewed the text.
 - Use `uv`, not `pip`. Use floor pins with prereleases (`>=X.Y.Za1`). Use no git URL dependency. All metadata is in `pyproject.toml`.

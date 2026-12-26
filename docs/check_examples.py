@@ -115,6 +115,17 @@ def check_log():
     compare("LOG class attributes", documented, sorted(values.items()))
 
 
+def check_log_config():
+    init = next(f for f in functions(find_class("log", "LOG")) if f.name == "init")
+    actual = [(f"logs.{n.args[0].value}", json.dumps(n.args[1].value)) for n in ast.walk(init)
+              if isinstance(n, ast.Call) and ast.unparse(n.func) == "config.get" and len(n.args) > 1]
+    reader = next(f for f in functions(tree("log")) if f.name == "get_logs_config")
+    actual += [("log_level", n.args[1].value) for n in ast.walk(reader)
+               if isinstance(n, ast.Call) and ast.unparse(n.func) == "_cfg.get" and n.args[0].value == "log_level"]
+    documented = [(code(r[0]), code(r[1])) for r in table("log.md", "| Key |") if code(r[0]) != "logs.path"]
+    compare("log settings", sorted(documented), sorted(actual))
+
+
 def check_fakebus():
     bus = find_class("fakebus", "FakeBus")
     methods = {f.name for f in functions(bus) if not f.name.startswith("_")}
@@ -292,7 +303,7 @@ def check_links():
         compare(f"pages in {start}", sorted(linked & pages), sorted(pages))
 
 
-for check in (check_modules, check_environment, check_log, check_fakebus, check_events, check_process_utils,
+for check in (check_modules, check_environment, check_log, check_log_config, check_fakebus, check_events, check_process_utils,
               check_installer, check_media, check_ovos_logs, check_network_and_xdg, check_metrics,
               check_python_examples, check_links):
     check()

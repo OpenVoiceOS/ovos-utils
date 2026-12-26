@@ -28,7 +28,7 @@ This page lists the main differences between a `dev` prerelease and release 0.8.
 - `ProcessStatus.unbind()` stops the status answers.
 - `ServiceInstaller` reads `data["service_name"]` to select one service.
 - `ovos_utils.prometheus` serves the opt-in `/metrics` endpoint. See [metrics.md](metrics.md).
-- The same deprecation warning from the same caller is logged one time only.
+- A deprecation warning is logged one time in a process, for the first caller only. Release 0.8.5 logs it at each call.
 
 ## Files and media
 
