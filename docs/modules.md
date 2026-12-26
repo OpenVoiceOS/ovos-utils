@@ -14,7 +14,7 @@ This page lists each module of `ovos_utils` and what it holds. Import only the m
 | `ovos_utils.bracket_expansion` | Expansion of dialog templates such as `{a\|b}` and `(a\|b)` |
 | `ovos_utils.decorators` | `classproperty` and `timed_lru_cache` |
 | `ovos_utils.device_input` | `InputDeviceHelper`: is a touch screen, a mouse or a keyboard available |
-| `ovos_utils.dialog` | `MustacheDialogRenderer`, `load_dialogs()`, `get_dialog()` and `join_list()` |
+| `ovos_utils.dialog` | `MustacheDialogRenderer`, `load_dialogs()` and `join_list()` |
 | `ovos_utils.events` | `EventContainer`, `EventSchedulerInterface` and handler wrappers. See [events.md](events.md). |
 | `ovos_utils.fakebus` | `FakeBus`, `AsyncFakeBus` and `FakeMessage`. See [fakebus.md](fakebus.md). |
 | `ovos_utils.file_utils` | Resource lookup, vocabulary loading and `FileWatcher`. See [utilities.md](utilities.md). |

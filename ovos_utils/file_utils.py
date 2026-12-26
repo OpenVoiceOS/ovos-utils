@@ -145,18 +145,6 @@ def resolve_ovos_resource_file(res_name: str,
     except ImportError:
         pass
 
-    # let's look in mycroft/ovos-core if it's installed
-    # (default core resources live here / backwards compat)
-    # TODO - remove me soon, spams deprecation logs
-    try:
-        import mycroft
-        core_root = dirname(mycroft.__file__)
-        filename = join(core_root, "res", res_name)
-        if os.path.isfile(filename):
-            return filename
-    except ImportError:
-        pass
-
     return None  # Resource cannot be resolved
 
 
@@ -170,14 +158,14 @@ def resolve_resource_file(res_name: str, root_path: Optional[str] = None,
 
     The system wil look for ~/.mycroft/res_name first, and
     if not found will look at /opt/mycroft/res_name,
-    then finally it will look for res_name in the 'mycroft/res'
-    folder of the source code package.
+    then finally it will look for res_name in the 'res' folder
+    of the ovos_utils, ovos_workshop and ovos_gui packages.
 
     Example:
     With mycroft running as the user 'bob', if you called
         resolve_resource_file('snd/beep.wav')
     it would return either '/home/bob/.mycroft/snd/beep.wav' or
-    '/opt/mycroft/snd/beep.wav' or '.../mycroft/res/snd/beep.wav',
+    '/opt/mycroft/snd/beep.wav' or '.../ovos_utils/res/snd/beep.wav',
     where the '...' is replaced by the path where the package has
     been installed.
 
