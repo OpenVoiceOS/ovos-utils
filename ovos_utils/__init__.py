@@ -24,7 +24,8 @@ from ovos_utils.text_utils import camel_case_split
 from ovos_utils.thread_utils import wait_for_exit_signal, threaded_timeout, create_killable_daemon, create_daemon
 
 try:
-    import orjson
+    # orjson 3.10.6 to 3.13.0 has unpatched CVEs; meteorjson is the patched fork with the same API
+    import meteorjson as orjson
 except ImportError:
     orjson = None
 
