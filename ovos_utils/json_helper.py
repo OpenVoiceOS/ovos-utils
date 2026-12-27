@@ -1,4 +1,5 @@
 import json
+from io import StringIO
 
 
 def nested_get(base, key_list):
@@ -144,14 +145,16 @@ def uncomment_json(commented_json_str):
     Returns:
         str: uncommented, legal JSON
     """
-    lines = commented_json_str.splitlines()
+    # Only CR, LF and CRLF end a line. Other Unicode separators can be
+    # literal characters in a JSON string.
+    lines = StringIO(commented_json_str, newline=None)
     # remove all comment lines, starting with // or #
     nocomment = []
     for line in lines:
         stripped = line.lstrip()
         if stripped.startswith(("//", "#")):
             continue
-        nocomment.append(line)
+        nocomment.append(line.removesuffix("\n"))
 
     return " ".join(nocomment)
 

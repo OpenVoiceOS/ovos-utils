@@ -20,7 +20,7 @@ This page lists each module of `ovos_utils`. Import only the module that you nee
 | `ovos_utils.file_utils` | Resource lookup, vocabulary loading and `FileWatcher`. See [utilities.md](utilities.md#files). |
 | `ovos_utils.geolocation` | Time zone, geolocation, reverse geolocation and IP lookups. See [utilities.md](utilities.md#location). |
 | `ovos_utils.gui` | Checks for a display and for an installed, running or connected GUI |
-| `ovos_utils.json_helper` | Commented JSON loading, dictionary merge, and nested key access |
+| `ovos_utils.json_helper` | Dictionary merge, nested key access and commented JSON loading. `uncomment_json()` removes whole lines starting with `//` or `#` after indentation. It treats CR, LF and CRLF as line endings and preserves Unicode separators inside strings. |
 | `ovos_utils.lang` | `translate_word()` and phoneme and viseme maps. Its two language tag functions are deprecated: use `ovos-spec-tools`. |
 | `ovos_utils.list_utils` | `flatten_list()`, `rotate_list()` and `deduplicate_list()` |
 | `ovos_utils.log` | `LOG`, `init_service_logger()` and `log_deprecation()`. See [log.md](log.md). |

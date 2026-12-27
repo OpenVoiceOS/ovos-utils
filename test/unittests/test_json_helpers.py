@@ -1,3 +1,4 @@
+import json
 import unittest
 from copy import deepcopy
 from ovos_utils.json_helper import merge_dict, is_compatible_dict,\
@@ -17,7 +18,21 @@ class TestJsonHelpers(unittest.TestCase):
 
     def test_uncomment_json(self):
         from ovos_utils.json_helper import uncomment_json
-        # TODO
+
+        for newline in ("\n", "\r\n", "\r"):
+            with self.subTest(newline=newline):
+                text = newline.join(['{', '  // comment', '  # comment', '"id": 1', '}', ''])
+                self.assertEqual(uncomment_json(text), '{ "id": 1 }')
+
+    def test_uncomment_json_preserves_unicode_separators_in_strings(self):
+        from ovos_utils.json_helper import uncomment_json
+
+        for separator in ("\u0085", "\u2028", "\u2029"):
+            for suffix in ("text", "// text", "# text"):
+                with self.subTest(separator=separator, suffix=suffix):
+                    data = {"title": "first" + separator + suffix}
+                    text = json.dumps(data, ensure_ascii=False)
+                    self.assertEqual(json.loads(uncomment_json(text)), data)
 
     def test_invert_dict(self):
         dct = {'a': 1, 'b': "d"}
