@@ -1,7 +1,7 @@
 # Prerelease quirks
 <!-- agent-hint
 covers: the main behaviour differences between a dev prerelease and release 0.8.5
-source: pyproject.toml, ovos_utils/fakebus.py, ovos_utils/log.py, ovos_utils/events.py, ovos_utils/file_utils.py, ovos_utils/ocp.py, ovos_utils/skill_installer.py
+source: pyproject.toml, ovos_utils/fakebus.py, ovos_utils/log.py, ovos_utils/events.py, ovos_utils/file_utils.py, ovos_utils/json_helper.py, ovos_utils/ocp.py, ovos_utils/skill_installer.py
 generated: no
 verify: python3 docs/check_examples.py
 see: index.md
@@ -32,6 +32,7 @@ This page lists the main differences between a `dev` prerelease and release 0.8.
 
 ## Files and media
 
+- `uncomment_json()` preserves U+0085, U+2028 and U+2029 in JSON strings. Release 0.8.5 treats them as line endings.
 - A `FileWatcher` for one file reacts only to that file.
 - `FileWatcher` accepts a file that does not exist yet, when its parent directory exists.
 - `MediaEntry.length` is in milliseconds. In release 0.8.5, it is in seconds.
