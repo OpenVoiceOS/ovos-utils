@@ -237,6 +237,153 @@ class TestMustacheDialogRenderer(unittest.TestCase):
         self.assertEqual(r.render("ok", context={"name": "Ann"}, index=1),
                          "Hi Ann")
 
+    def test_render_slot_values_with_template_metacharacters_verbatim(self) -> None:
+        """Slot values containing template syntax characters are rendered verbatim."""
+        r = self._renderer("album", "the album is {album}\n")
+        values = [
+            "A|B",
+            "<Unknown Album>",
+            "<3",
+            "3>",
+            "<b>Bold</b>",
+            "Greatest Hits (Deluxe)",
+            "[Remixes]",
+            "(a|b)",
+            "(unbalanced",
+            ")",
+            "[unbalanced",
+            "]",
+            "{other}",
+            "{Upper}",
+            "{{mustache}}",
+            "{",
+            "}",
+            "a|b (c) [d] <e> {f}",
+            r"\1 \g<0> \\",
+            "A  B",
+            "",
+        ]
+        for value in values:
+            with self.subTest(value=value):
+                self.assertEqual(
+                    r.render("album", {"album": value}),
+                    f"the album is {value}",
+                )
+
+    def test_render_template_syntax_with_metacharacter_slot_values(self) -> None:
+        """Dialog template syntax still expands while slot values stay verbatim."""
+        r = self._renderer(
+            "playing",
+            "(playing|now playing) {{title}} [by {{artist}}]\n",
+        )
+        ctx = {"title": "A|B", "artist": "<Unknown> (Deluxe)"}
+        expected = {
+            "playing A|B",
+            "playing A|B by <Unknown> (Deluxe)",
+            "now playing A|B",
+            "now playing A|B by <Unknown> (Deluxe)",
+        }
+        seen = {r.render("playing", ctx) for _ in range(80)}
+        self.assertEqual(seen, expected)
+
+    def test_render_alternatives_containing_slots_with_metacharacters(self) -> None:
+        """Alternative groups wrapping slots expand choices without parsing slot values."""
+        r = self._renderer("choice", "({a}|{b})\n")
+        seen = {r.render("choice", {"a": "1|2", "b": "[3]"}) for _ in range(40)}
+        self.assertEqual(seen, {"1|2", "[3]"})
+
+    def test_render_multiple_repeated_adjacent_and_only_slots(self) -> None:
+        """Slot-only, adjacent, repeated, cross-slot, and formatted slots stay verbatim."""
+        # Cross-slot brace value must not be re-expanded with another slot
+        r = self._renderer("cross", "playing {a} by {b}\n")
+        self.assertEqual(
+            r.render("cross", {"a": "{b}", "b": "Queen"}),
+            "playing {b} by Queen",
+        )
+
+        # Slot value containing placeholder-like NUL markers must not collide
+        self.assertEqual(
+            r.render("cross", {"a": "\x001\x00", "b": "Queen"}),
+            "playing \x001\x00 by Queen",
+        )
+
+        # Repeated slot name in the same dialog line
+        r_rep = self._renderer("rep", "{title} is {title}\n")
+        self.assertEqual(r_rep.render("rep", {"title": "A|B"}), "A|B is A|B")
+
+        # Slot-only template
+        r_only = self._renderer("only", "{title}\n")
+        self.assertEqual(r_only.render("only", {"title": "A|B"}), "A|B")
+        self.assertEqual(r_only.render("only", {"title": ""}), "")
+
+        # Adjacent slots
+        r_adj = self._renderer("adj", "{first} {last}\n")
+        self.assertEqual(
+            r_adj.render("adj", {"first": "(A)", "last": "<B>"}),
+            "(A) <B>",
+        )
+
+        # Uppercase slot names, format specs, nested format specs, and conversions
+        r_fmt = self._renderer("fmt", "{Name}: {price:{spec}} - {tag}\n")
+        self.assertEqual(
+            r_fmt.render(
+                "fmt",
+                {"Name": "A|B", "price": 3.5, "spec": ".2f", "tag": "[sale]"},
+            ),
+            "A|B: 3.50 - [sale]",
+        )
+
+    def test_render_template_containing_nul_and_escaped_braces(self) -> None:
+        """Templates containing NUL characters or escaped braces work with slot values."""
+        from ovos_utils.dialog import MustacheDialogRenderer
+
+        r = MustacheDialogRenderer()
+        r.templates["nul"] = ["prefix\x00[opt]_0; {title}"]
+        seen = {r.render("nul", {"title": "A|B"}) for _ in range(30)}
+        self.assertEqual(seen, {"prefix\x00_0; A|B", "prefix\x00opt_0; A|B"})
+
+        r.templates["escaped"] = ["literal {{tag}} and {album}"]
+        self.assertEqual(
+            r.render("escaped", {"album": "A|B"}),
+            "literal {tag} and A|B",
+        )
+
+    def test_render_missing_slot_in_optional_or_alternative_drops_line(self) -> None:
+        """A line whose optional or alternative slot is missing is deterministically dropped."""
+        r = self._renderer(
+            "fallback",
+            "(playing|now playing) {title} [by {artist}]\nplaying {title}\n",
+        )
+        for _ in range(50):
+            self.assertEqual(
+                r.render("fallback", {"title": "A|B"}),
+                "playing A|B",
+            )
+
+        r_only_opt = self._renderer(
+            "only_opt",
+            "(playing|now playing) {title} [by {artist}]\n",
+        )
+        for _ in range(20):
+            with self.assertRaises(KeyError):
+                r_only_opt.render("only_opt", {"title": "A|B"})
+
+        r_alt = self._renderer("alt", "({a}|{b})\n")
+        for _ in range(20):
+            with self.assertRaises(KeyError):
+                r_alt.render("alt", {"a": "X"})
+
+    def test_render_malformed_dialog_template_still_raises(self) -> None:
+        """Genuine syntax errors in the dialog template itself still raise MalformedTemplate."""
+        from ovos_spec_tools import MalformedTemplate
+
+        for bad_line in ("the album is (unbalanced {album}\n",
+                         "the album is A|B {album}\n"):
+            with self.subTest(bad_line=bad_line):
+                r = self._renderer("bad_tpl", bad_line)
+                with self.assertRaises(MalformedTemplate):
+                    r.render("bad_tpl", {"album": "OK"})
+
 
 class TestLoadDialogs(unittest.TestCase):
     """Tests for load_dialogs function."""
@@ -303,6 +450,22 @@ class TestGetDialog(unittest.TestCase):
                        return_value=fname):
                 result = get_dialog("greeting", lang="en-us")
             self.assertEqual(result, "Hello from dialog")
+        finally:
+            os.unlink(fname)
+
+    def test_get_dialog_preserves_slot_metacharacters(self) -> None:
+        """get_dialog should not parse metacharacters in context slot values."""
+        from ovos_utils.dialog import get_dialog
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".dialog",
+                                         delete=False) as f:
+            f.write("the album is {{album}}\n")
+            fname = f.name
+        try:
+            with patch("ovos_utils.dialog.resolve_resource_file",
+                       return_value=fname):
+                result = get_dialog("album", lang="en-us",
+                                    context={"album": "A|B <3"})
+            self.assertEqual(result, "the album is A|B <3")
         finally:
             os.unlink(fname)
 

@@ -1,7 +1,7 @@
 # Prerelease quirks
 <!-- agent-hint
 covers: the main behaviour differences between a dev prerelease and release 0.8.5
-source: pyproject.toml, ovos_utils/fakebus.py, ovos_utils/log.py, ovos_utils/events.py, ovos_utils/file_utils.py, ovos_utils/json_helper.py, ovos_utils/ocp.py, ovos_utils/skill_installer.py
+source: pyproject.toml, ovos_utils/dialog.py, ovos_utils/fakebus.py, ovos_utils/log.py, ovos_utils/events.py, ovos_utils/file_utils.py, ovos_utils/json_helper.py, ovos_utils/ocp.py, ovos_utils/skill_installer.py
 generated: no
 verify: python3 docs/check_examples.py
 see: index.md
@@ -32,6 +32,7 @@ This page lists the main differences between a `dev` prerelease and release 0.8.
 
 ## Files and media
 
+- `MustacheDialogRenderer.render()` keeps slot values verbatim instead of expanding template syntax inside them. Release 0.8.5 expands the formatted line, so template metacharacters in slot values are parsed as template syntax.
 - `uncomment_json()` preserves U+0085, U+2028 and U+2029 in JSON strings. Release 0.8.5 treats them as line endings.
 - A `FileWatcher` for one file reacts only to that file.
 - `FileWatcher` accepts a file that does not exist yet, when its parent directory exists.
