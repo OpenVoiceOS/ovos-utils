@@ -290,6 +290,26 @@ class TestPlaylistProperties(unittest.TestCase):
         self.assertIsInstance(d, dict)
         self.assertIn("playlist", d)
 
+    def test_as_dict_preserves_nested_playlists_in_order(self):
+        pl = dict2entry({"playlist": [
+            {"uri": "intro", "length": 1000},
+            {"title": "Album", "playlist": [{"uri": "song", "length": 2000}]},
+            {"extractor_id": "radio", "stream": "outro"}
+        ]})
+
+        self.assertEqual(pl.as_dict["playlist"], [entry.as_dict for entry in pl])
+        restored = dict2entry(pl.as_dict)
+        self.assertEqual(restored[1].title, "Album")
+        self.assertEqual(restored[1][0].uri, "song")
+        self.assertEqual(restored.entries, [restored[0], restored[2]])
+        self.assertEqual(restored.length, 1000)
+
+    def test_as_dict_accepts_nested_playlist_appended_as_dict(self):
+        pl = Playlist()
+        pl.append({"playlist": [{"uri": "song"}]})
+        self.assertEqual(pl.as_dict["playlist"][0]["playlist"][0]["uri"], "song")
+        self.assertEqual(pl.entries, [])
+
     def test_from_dict(self):
         d = {"playlist": [{"uri": "t1", "title": "T1"}], "title": "PL"}
         pl = Playlist.from_dict(d)
