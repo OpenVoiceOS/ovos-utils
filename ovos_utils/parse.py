@@ -2,8 +2,6 @@ import re
 from difflib import SequenceMatcher
 from enum import IntEnum, auto
 
-from ovos_utils.log import LOG
-
 try:
     import rapidfuzz
 except ImportError:
@@ -24,10 +22,10 @@ class MatchStrategy(IntEnum):
 
 def _validate_matching_strategy(strategy):
     if rapidfuzz is None and strategy != MatchStrategy.SIMPLE_RATIO:
-        LOG.error("rapidfuzz is not installed, "
-                  "falling back to SequenceMatcher for all match strategies")
-        LOG.warning("pip install rapidfuzz")
-        return MatchStrategy.SIMPLE_RATIO
+        raise ImportError(
+            f"{MatchStrategy(strategy).name} requires rapidfuzz. "
+            "Install ovos-utils[extras] to use this matching strategy."
+        )
     return strategy
 
 
@@ -42,9 +40,11 @@ def fuzzy_match(x, against, strategy=MatchStrategy.SIMPLE_RATIO):
     
     Returns:
         A float between 0.0 and 1.0 indicating the similarity, where 1.0 is a perfect match.
+
+    Raises:
+        ImportError: If rapidfuzz is missing and the strategy is not SIMPLE_RATIO.
     """
     strategy = _validate_matching_strategy(strategy)
-    # LOG.debug(f"matching strategy: {strategy}")
     if strategy == MatchStrategy.RATIO:
         score = rapidfuzz.fuzz.ratio(x, against) / 100
     elif strategy == MatchStrategy.PARTIAL_RATIO:
@@ -98,7 +98,6 @@ def match_all(query, choices, match_func=None, strategy=MatchStrategy.SIMPLE_RAT
     Returns:
         A list of tuples (match, score), sorted by descending score.
     """
-    strategy = _validate_matching_strategy(strategy)
     match_func = match_func or fuzzy_match
     if isinstance(choices, dict):
         _choices = list(choices.keys())

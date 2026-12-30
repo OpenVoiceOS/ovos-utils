@@ -2,6 +2,8 @@
 # Licensed under the Apache License, Version 2.0
 
 import unittest
+from unittest.mock import patch
+
 from ovos_utils.parse import (
     MatchStrategy,
     fuzzy_match,
@@ -33,15 +35,35 @@ class TestValidateMatchingStrategy(unittest.TestCase):
         result = _validate_matching_strategy(MatchStrategy.SIMPLE_RATIO)
         self.assertEqual(result, MatchStrategy.SIMPLE_RATIO)
 
-    def test_falls_back_without_rapidfuzz(self):
-        import ovos_utils.parse as parse_module
-        original = parse_module.rapidfuzz
-        parse_module.rapidfuzz = None
+    @patch("ovos_utils.parse.rapidfuzz", None)
+    def test_missing_extra_does_not_change_the_scoring_algorithm(self):
+        query = "michael jackson thriller"
+        title = "thriller michael jackson"
+        self.assertEqual(fuzzy_match(query, query), 1.0)
+        for strategy in MatchStrategy:
+            if strategy != MatchStrategy.SIMPLE_RATIO:
+                with self.subTest(strategy=strategy), self.assertRaisesRegex(ImportError, r"ovos-utils\[extras\]"):
+                    fuzzy_match(query, title, strategy)
+        for match in (match_one, match_all):
+            with self.assertRaisesRegex(ImportError, "TOKEN_SORT_RATIO"):
+                match(query, [title], strategy=MatchStrategy.TOKEN_SORT_RATIO)
+
+    @patch("ovos_utils.parse.rapidfuzz", None)
+    def test_custom_scorer_receives_the_requested_strategy(self):
+        def score(query, choice, strategy):
+            self.assertEqual(strategy, MatchStrategy.TOKEN_SORT_RATIO)
+            return 1.0
+
+        self.assertEqual(match_one("a b", ["b a"], score, MatchStrategy.TOKEN_SORT_RATIO), ("b a", 1.0))
+
+    def test_token_sort_with_rapidfuzz(self):
         try:
-            result = _validate_matching_strategy(MatchStrategy.RATIO)
-            self.assertEqual(result, MatchStrategy.SIMPLE_RATIO)
-        finally:
-            parse_module.rapidfuzz = original
+            import rapidfuzz  # noqa: F401
+        except ImportError:
+            self.skipTest("requires rapidfuzz")
+        score = fuzzy_match("michael jackson thriller", "thriller michael jackson",
+                            MatchStrategy.TOKEN_SORT_RATIO)
+        self.assertEqual(score, 1.0)
 
 
 class TestFuzzyMatch(unittest.TestCase):

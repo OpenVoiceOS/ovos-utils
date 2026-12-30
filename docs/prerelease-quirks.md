@@ -11,6 +11,7 @@ This page lists the main differences between a `dev` prerelease and release 0.8.
 
 ## Dependencies
 
+- Without `rapidfuzz`, requesting a built-in match strategy other than `SIMPLE_RATIO` now raises `ImportError`. Install `ovos-utils[extras]` to use those strategies. See [text matching](utilities.md#text).
 - `ovos-utils` depends on `ovos-spec-tools` and `linguatag`.
 - The `json_database` requirement is `json_database>=0.10`, so 1.x is accepted.
 - The `rich` requirement is `rich>=13.7`, with no upper bound.
