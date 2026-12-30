@@ -295,6 +295,16 @@ class TestPlaylistProperties(unittest.TestCase):
         pl = Playlist.from_dict(d)
         self.assertIsInstance(pl, Playlist)
 
+    def test_playlist_fields_survive_round_trip(self):
+        fields = {"artist": "Some Band", "media_type": 2, "playback": 2,
+                  "uri": "provider://album/7"}
+        album = dict2entry({**fields, "playlist": [{"uri": "track.mp3"}]})
+        data = album.as_dict
+        for key, value in fields.items():
+            with self.subTest(key=key):
+                self.assertEqual(data[key], value)
+        self.assertEqual(data["playlist"][0]["uri"], "track.mp3")
+
     def test_from_dict_missing_playlist_raises(self):
         with self.assertRaises(ValueError):
             Playlist.from_dict({"title": "No playlist"})

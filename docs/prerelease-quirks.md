@@ -36,6 +36,7 @@ This page lists the main differences between a `dev` prerelease and release 0.8.
 - A `FileWatcher` for one file reacts only to that file.
 - `FileWatcher` accepts a file that does not exist yet, when its parent directory exists.
 - `MediaEntry.length` is in milliseconds. In release 0.8.5, it is in seconds.
+- `Playlist.as_dict` includes the playlist's `artist`, `media_type`, `playback` and `uri`. Release 0.8.5 omits those fields.
 
 ---
 [← Metrics](metrics.md) · [Home](index.md)

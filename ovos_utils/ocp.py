@@ -372,6 +372,7 @@ class PluginStream:
 class Playlist(list):
     title: str = ""
     artist: str = ""
+    uri: str = ""
     position: int = 0
     image: str = ""
     match_confidence: int = 0  # 0 - 100
@@ -433,6 +434,10 @@ class Playlist(list):
         """
         data = {
             "title": self.title,
+            "artist": self.artist,
+            "uri": self.uri,
+            "media_type": self.media_type,
+            "playback": self.playback,
             "position": self.position,
             "length": self.length,
             "image": self.image,
