@@ -11,7 +11,7 @@ This page lists the main differences between a `dev` prerelease and release 0.8.
 
 ## Dependencies
 
-- `ovos-utils` depends on `ovos-spec-tools` and `linguatag`.
+- `ovos-utils` requires `ovos-spec-tools>=1.18.2a1` for the thread-safe mirror guard in `FakeBus`. It also depends on `linguatag`.
 - The `json_database` requirement is `json_database>=0.10`, so 1.x is accepted.
 - The `rich` requirement is `rich>=13.7`, with no upper bound.
 

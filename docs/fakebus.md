@@ -66,6 +66,7 @@ Each switch is a keyword argument of `FakeBus`. With no argument, `FakeBus` read
 Know these limits before you write a test:
 
 - One handler that you add on both topics of a pair runs one time when the guard drops the copy. The guard drops a copy with the same payload and context that arrives less than 1 second after the original.
+- When threads deliver messages to the same guard, it checks and records each message under a lock. This requires `ovos-spec-tools>=1.18.2a1`.
 - It runs two times when the payload changes shape, such as `detach_intent` and `ovos.intent.deregister`. A first call of 1 second or more, or a handler that changes the message in place, has the same result.
 - It runs two times for a `<skill_id>:stop` event, because `<skill_id>.stop` has no guard.
 - All handlers of the two intent topics share one guard. When both topics have handlers and the guard drops the copy, only the handlers of the emitted topic run.
