@@ -47,4 +47,3 @@ CI (`lint.yml`) runs `ruff check` through the shared workflow. `docs/check_examp
 - `FakeBus` behaves like `MessageBusClient`: the same methods and the same delivery, with no websocket. A difference from the real client is a bug, also when the `fakebus` tests pass.
 - A regression test fails on the code before the fix and passes after it.
 - A change in behaviour updates the page in `docs/` that describes it, in the same PR.
-- When the behaviour differs from release 0.8.5, also update `docs/prerelease-quirks.md`.
