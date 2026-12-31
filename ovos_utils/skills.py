@@ -1,18 +1,21 @@
-from typing import Any, Set
+from typing import Any, List
 
 from ovos_bus_client.util import wait_for_reply
 
 
-def get_non_properties(obj: Any) -> Set[str]:
+def get_non_properties(obj: Any) -> List[str]:
     """Get attributes that are not properties from object.
 
     Will return members of object class along with bases down to MycroftSkill.
+    The order is the one of the source, the class before its bases, and is the
+    same in every process: skills register their intents in it, and an intent
+    engine can train another model from another order.
 
     Args:
         obj: object to scan
 
     Returns:
-        Set of attributes that are not a property.
+        Names of the attributes that are not a property, each one once.
     """
 
     def check_class(cls):
@@ -25,7 +28,7 @@ def get_non_properties(obj: Any) -> Set[str]:
             np += check_class(b)
         return np
 
-    return set(check_class(obj.__class__))
+    return list(dict.fromkeys(check_class(obj.__class__)))
 
 
 def skills_loaded(bus=None) -> bool:
