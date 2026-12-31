@@ -57,7 +57,6 @@ The base install does not have these packages.
 | `oauth` | `ovos-config`; token refresh also needs `oauthlib` | yes |
 | `smtp_utils`: `send_email()` | `ovos-config` | yes |
 | `geolocation`: all lookups except `get_ip_geolocation()` | `timezonefinder` | yes |
-| `parse`: each strategy except `SIMPLE_RATIO` | `rapidfuzz` | yes |
 | `ocp`: stream extraction | `ovos-plugin-manager` | yes |
 | `ocp`: `MediaEntry.mpris_metadata` | `dbus-next` | no |
 | `security`: `encrypt()` and `decrypt()` | `pycryptodomex` | no |

@@ -2,12 +2,7 @@ import re
 from difflib import SequenceMatcher
 from enum import IntEnum, auto
 
-from ovos_utils.log import LOG
-
-try:
-    import rapidfuzz
-except ImportError:
-    rapidfuzz = None
+import rapidfuzz
 
 
 class MatchStrategy(IntEnum):
@@ -22,15 +17,6 @@ class MatchStrategy(IntEnum):
     DAMERAU_LEVENSHTEIN_SIMILARITY = auto()
 
 
-def _validate_matching_strategy(strategy):
-    if rapidfuzz is None and strategy != MatchStrategy.SIMPLE_RATIO:
-        LOG.error("rapidfuzz is not installed, "
-                  "falling back to SequenceMatcher for all match strategies")
-        LOG.warning("pip install rapidfuzz")
-        return MatchStrategy.SIMPLE_RATIO
-    return strategy
-
-
 def fuzzy_match(x, against, strategy=MatchStrategy.SIMPLE_RATIO):
     """
     Calculates a fuzzy similarity score between two strings using the specified strategy.
@@ -43,7 +29,6 @@ def fuzzy_match(x, against, strategy=MatchStrategy.SIMPLE_RATIO):
     Returns:
         A float between 0.0 and 1.0 indicating the similarity, where 1.0 is a perfect match.
     """
-    strategy = _validate_matching_strategy(strategy)
     # LOG.debug(f"matching strategy: {strategy}")
     if strategy == MatchStrategy.RATIO:
         score = rapidfuzz.fuzz.ratio(x, against) / 100
@@ -98,7 +83,6 @@ def match_all(query, choices, match_func=None, strategy=MatchStrategy.SIMPLE_RAT
     Returns:
         A list of tuples (match, score), sorted by descending score.
     """
-    strategy = _validate_matching_strategy(strategy)
     match_func = match_func or fuzzy_match
     if isinstance(choices, dict):
         _choices = list(choices.keys())
