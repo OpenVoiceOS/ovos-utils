@@ -3,6 +3,9 @@
 
 import unittest
 import warnings
+
+import pytest
+
 from ovos_utils.ocp import (
     MediaEntry, Playlist, PluginStream, dict2entry,
     PlaybackType, TrackState, MediaState, PlayerState,
@@ -553,6 +556,31 @@ class TestDict2EntryErrorType(unittest.TestCase):
     def test_dict_without_known_keys_raises_value_error(self):
         with self.assertRaises(ValueError):
             dict2entry({"foo": "bar"})
+
+
+# ---- album ------------------------------------------------------------------
+
+ALBUM_SOURCES = [
+    {"uri": "http://example.com/a.mp3"},
+    {"stream": "abc", "extractor_id": "youtube"},
+]
+
+
+@pytest.mark.parametrize("source", ALBUM_SOURCES)
+def test_an_entry_keeps_the_album(source):
+    entry = dict2entry({**source, "title": "Song", "album": "LP"})
+    assert entry.as_dict.get("album") == "LP"
+
+
+def test_a_plugin_stream_passes_the_album_to_its_media_entry():
+    stream = dict2entry({**ALBUM_SOURCES[1], "album": "LP"})
+    assert stream.as_media_entry.as_dict.get("album") == "LP"
+
+
+@pytest.mark.parametrize("source", ALBUM_SOURCES)
+def test_the_infocard_album_stays_the_skill_id(source):
+    entry = dict2entry({**source, "skill_id": "my.skill", "album": "LP"})
+    assert entry.infocard["album"] == "my.skill"
 
 
 if __name__ == "__main__":
