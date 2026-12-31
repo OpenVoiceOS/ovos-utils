@@ -213,11 +213,11 @@ def get_ip_geolocation(ip: Optional[str] = None,
                        lang: str = "en",
                        timeout: int = 5) -> Dict[str, Any]:
     """
-    Perform geolocation lookup based on an IP address.
+    Perform geolocation lookup based on an IP address using ipwho.is over HTTPS.
 
     Args:
         ip (str): The IP address to lookup.
-        lang (str): Localized city, regionName and country *
+        lang (str): Localized city, region and country *
         timeout (int): Timeout for the request in seconds (default is 5).
 
     * supported langs: ["en", "de", "es", "pt", "fr", "ja", "zh", "ru"]
@@ -234,45 +234,64 @@ def get_ip_geolocation(ip: Optional[str] = None,
     if not is_valid_ip(ip):
         raise ValueError(f"Invalid IP address: {ip}")
 
-    # normalize language to expected values by ip-api.com
+    # normalize language to expected values by ipwho.is
     lang = standardize_lang(lang).split("-")[0]
     if lang not in ["en", "de", "es", "pt", "fr", "ja", "zh", "ru"]:
-        LOG.warning(f"Language unsupported by ip-api.com ({lang}), defaulting to english")
+        LOG.warning(f"Language unsupported by ipwho.is ({lang}), defaulting to english")
         lang = "en"
     elif lang == "pt":
         lang = "pt-BR"
     elif lang == "zh":
         lang = "zh-CN"
 
-    fields = "status,country,countryCode,region,regionName,city,lat,lon,timezone,query"
     try:
-        # NOTE: ssl not available
-        response = requests.get(f"http://ip-api.com/json/{ip}",
-                                params={"fields": fields, "lang": lang},
+        response = requests.get(f"https://ipwho.is/{ip}",
+                                params={"lang": lang},
                                 timeout=timeout)
     except (RequestException, Timeout) as e:
-        raise ConnectionError(f"Failed to connect to geolocation service: {str(e)}") from e
+        raise ConnectionError(f"Failed to connect to geolocation service: {e}") from e
 
     if response.status_code == 200:
-        data = response.json()
-        if data.get("status") != "success":
-            raise ValueError(f"IP geolocation failed: {data.get('message', 'Unknown error')}")
+        try:
+            data = response.json()
+        except ValueError as e:
+            raise ValueError(f"IP geolocation failed: invalid JSON response ({e})") from e
+        if not isinstance(data, dict):
+            raise ValueError("IP geolocation failed: unexpected response format")
+        if data.get("success") is not True:
+            raise ValueError(f"IP geolocation failed: {data.get('message') or 'Unknown error'}")
     else:
         # handle request failure
         raise ConnectionError(f"IP Geolocation failed: status code {response.status_code}")
 
-    region_data = {"code": data["region"],
-                   "name": data["regionName"],
+    tz_info = data.get("timezone")
+    tz_id = tz_info.get("id") if isinstance(tz_info, dict) else None
+    if not tz_id or not isinstance(tz_id, str):
+        raise ValueError("IP geolocation failed: missing timezone id")
+
+    lat = data.get("latitude")
+    lon = data.get("longitude")
+    if isinstance(lat, bool) or isinstance(lon, bool) or lat is None or lon is None:
+        raise ValueError("IP geolocation failed: missing coordinates")
+    try:
+        latitude = float(lat)
+        longitude = float(lon)
+    except (TypeError, ValueError) as e:
+        raise ValueError("IP geolocation failed: invalid coordinates") from e
+
+    region_data = {"code": data.get("region_code") or "",
+                   "name": data.get("region") or "",
                    "country": {
-                       "code": data["countryCode"],
-                       "name": data["country"]}}
-    city_data = {"code": data["city"],
-                 "name": data["city"],
+                       "code": data.get("country_code") or "",
+                       "name": data.get("country") or ""}}
+    city = data.get("city") or ""
+    city_data = {"code": city,
+                 "name": city,
                  "state": region_data}
-    timezone_data = {"code": data["timezone"],
-                     "name": data["timezone"]}
-    coordinate_data = {"latitude": float(data["lat"]),
-                       "longitude": float(data["lon"])}
+    timezone_data = {"code": tz_id,
+                     "name": tz_id}
+    coordinate_data = {"latitude": latitude,
+                       "longitude": longitude}
     return {"city": city_data,
             "coordinate": coordinate_data,
             "timezone": timezone_data}

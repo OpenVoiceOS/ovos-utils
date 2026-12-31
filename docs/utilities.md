@@ -163,7 +163,7 @@ The configured time zone comes from `ovos-config`. Without it, it is the system 
 | :--- | :--- |
 | `get_geolocation(location, lang, timeout)` | A place name, with Nominatim of OpenStreetMap |
 | `get_reverse_geolocation(lat, lon, lang, timeout)` | Coordinates, with Nominatim |
-| `get_ip_geolocation(ip, lang, timeout)` | An IP address, with `ip-api.com` over plain HTTP ([#297](https://github.com/OpenVoiceOS/ovos-utils/issues/297)) |
+| `get_ip_geolocation(ip, lang, timeout)` | An IP address, with `ipwho.is` over HTTPS |
 | `get_timezone(lat, lon)` | The time zone of coordinates, with no network request |
 
 The three network lookups return a dictionary with `city`, `coordinate` and `timezone`. The `state` is inside `city`, and the `country` is inside `state`. They keep results in a cache that is cleared each 600 seconds. A failed request raises `ConnectionError`, and an empty result raises `ValueError`.

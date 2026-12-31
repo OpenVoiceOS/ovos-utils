@@ -193,32 +193,137 @@ class TestGetGeolocation(unittest.TestCase):
 class TestGetIpGeolocation(unittest.TestCase):
     """Tests for get_ip_geolocation function."""
 
-    def _make_ip_response(self) -> dict:
-        """Build a sample ip-api.com success response."""
-        return {
-            "status": "success",
+    def _make_ip_response(self, **overrides: object) -> dict:
+        """Build a sample ipwho.is success response."""
+        data = {
+            "ip": "8.8.8.8",
+            "success": True,
             "country": "United States",
-            "countryCode": "US",
-            "region": "NY",
-            "regionName": "New York",
+            "country_code": "US",
+            "region": "New York",
+            "region_code": "NY",
             "city": "New York City",
-            "lat": 40.7128,
-            "lon": -74.006,
-            "timezone": "America/New_York",
-            "query": "8.8.8.8",
+            "latitude": 40.7128,
+            "longitude": -74.006,
+            "timezone": {
+                "id": "America/New_York",
+                "abbr": "EST",
+                "is_dst": False,
+                "offset": -18000,
+                "utc": "-05:00",
+            },
         }
+        data.update(overrides)
+        return data
 
     @patch("ovos_utils.geolocation.requests.get")
     def test_successful_ip_geolocation(self, mock_get: MagicMock) -> None:
-        """get_ip_geolocation should parse a valid ip-api.com response."""
+        """get_ip_geolocation should request ipwho.is over HTTPS and map fields."""
         mock_get.return_value = _make_response(200, self._make_ip_response())
         from ovos_utils.geolocation import get_ip_geolocation
         get_ip_geolocation.cache_clear()
         result = get_ip_geolocation(ip="8.8.8.8")
-        self.assertIn("city", result)
-        self.assertIn("coordinate", result)
-        self.assertIn("timezone", result)
-        self.assertEqual(result["city"]["name"], "New York City")
+
+        requested_url = mock_get.call_args[0][0]
+        self.assertTrue(requested_url.startswith("https://ipwho.is/"))
+        self.assertEqual(requested_url, "https://ipwho.is/8.8.8.8")
+        self.assertEqual(mock_get.call_args[1]["params"], {"lang": "en"})
+        self.assertEqual(mock_get.call_args[1]["timeout"], 5)
+
+        self.assertEqual(
+            result,
+            {
+                "city": {
+                    "code": "New York City",
+                    "name": "New York City",
+                    "state": {
+                        "code": "NY",
+                        "name": "New York",
+                        "country": {
+                            "code": "US",
+                            "name": "United States",
+                        },
+                    },
+                },
+                "coordinate": {
+                    "latitude": 40.7128,
+                    "longitude": -74.006,
+                },
+                "timezone": {
+                    "code": "America/New_York",
+                    "name": "America/New_York",
+                },
+            },
+        )
+        self.assertIsInstance(result["coordinate"]["latitude"], float)
+        self.assertIsInstance(result["coordinate"]["longitude"], float)
+
+    @patch("ovos_utils.geolocation.requests.get")
+    def test_missing_optional_fields_default_to_empty_string(
+        self, mock_get: MagicMock
+    ) -> None:
+        """Optional text fields missing or None should default to empty strings."""
+        response = {
+            "ip": "8.8.8.8",
+            "success": True,
+            "latitude": 0,
+            "longitude": 0,
+            "timezone": {"id": "Etc/UTC"},
+        }
+        mock_get.return_value = _make_response(200, response)
+        from ovos_utils.geolocation import get_ip_geolocation
+        get_ip_geolocation.cache_clear()
+        result = get_ip_geolocation(ip="8.8.8.8")
+
+        self.assertEqual(result["city"]["name"], "")
+        self.assertEqual(result["city"]["code"], "")
+        self.assertEqual(result["city"]["state"]["code"], "")
+        self.assertEqual(result["city"]["state"]["name"], "")
+        self.assertEqual(result["city"]["state"]["country"]["code"], "")
+        self.assertEqual(result["city"]["state"]["country"]["name"], "")
+        self.assertEqual(result["coordinate"], {"latitude": 0.0, "longitude": 0.0})
+        self.assertEqual(result["timezone"], {"code": "Etc/UTC", "name": "Etc/UTC"})
+
+    @patch("ovos_utils.geolocation.requests.get")
+    def test_invalid_coordinates_raise_value_error(
+        self, mock_get: MagicMock
+    ) -> None:
+        """Missing or non-numeric coordinates should raise ValueError."""
+        from ovos_utils.geolocation import get_ip_geolocation
+
+        bad_cases = [
+            {"latitude": None, "longitude": -74.006},
+            {"latitude": 40.7128, "longitude": None},
+            {"latitude": "not-a-float", "longitude": -74.006},
+            {"latitude": True, "longitude": -74.006},
+            {"latitude": [], "longitude": -74.006},
+        ]
+        for overrides in bad_cases:
+            with self.subTest(overrides=overrides):
+                mock_get.return_value = _make_response(
+                    200, self._make_ip_response(**overrides)
+                )
+                get_ip_geolocation.cache_clear()
+                with self.assertRaises(ValueError) as ctx:
+                    get_ip_geolocation(ip="8.8.8.8")
+                self.assertIn("coordinates", str(ctx.exception))
+
+    @patch("ovos_utils.geolocation.requests.get")
+    def test_missing_timezone_id_raises_value_error(
+        self, mock_get: MagicMock
+    ) -> None:
+        """Missing or malformed timezone id should raise ValueError."""
+        from ovos_utils.geolocation import get_ip_geolocation
+
+        for tz_value in (None, {}, {"id": ""}, {"id": None}, "America/New_York"):
+            with self.subTest(timezone=tz_value):
+                mock_get.return_value = _make_response(
+                    200, self._make_ip_response(timezone=tz_value)
+                )
+                get_ip_geolocation.cache_clear()
+                with self.assertRaises(ValueError) as ctx:
+                    get_ip_geolocation(ip="8.8.8.8")
+                self.assertIn("timezone", str(ctx.exception))
 
     @patch("ovos_utils.geolocation.requests.get")
     def test_invalid_ip_raises_value_error(self, mock_get: MagicMock) -> None:
@@ -227,6 +332,7 @@ class TestGetIpGeolocation(unittest.TestCase):
         get_ip_geolocation.cache_clear()
         with self.assertRaises(ValueError):
             get_ip_geolocation(ip="not_an_ip")
+        mock_get.assert_not_called()
 
     @patch("ovos_utils.geolocation.requests.get")
     def test_http_error_raises_connection_error(self, mock_get: MagicMock) -> None:
@@ -238,13 +344,28 @@ class TestGetIpGeolocation(unittest.TestCase):
             get_ip_geolocation(ip="8.8.8.8")
 
     @patch("ovos_utils.geolocation.requests.get")
-    def test_api_fail_status_raises_value_error(self, mock_get: MagicMock) -> None:
-        """get_ip_geolocation should raise ValueError when api returns fail status."""
-        mock_get.return_value = _make_response(200, {"status": "fail", "message": "reserved range"})
+    def test_request_exception_raises_connection_error(
+        self, mock_get: MagicMock
+    ) -> None:
+        """get_ip_geolocation should raise ConnectionError on network failure."""
+        from requests.exceptions import RequestException
+        mock_get.side_effect = RequestException("network error")
         from ovos_utils.geolocation import get_ip_geolocation
         get_ip_geolocation.cache_clear()
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ConnectionError):
             get_ip_geolocation(ip="8.8.8.8")
+
+    @patch("ovos_utils.geolocation.requests.get")
+    def test_api_fail_status_raises_value_error(self, mock_get: MagicMock) -> None:
+        """get_ip_geolocation should raise ValueError with provider message on failure."""
+        mock_get.return_value = _make_response(
+            200, {"ip": "127.0.0.1", "success": False, "message": "Reserved range"}
+        )
+        from ovos_utils.geolocation import get_ip_geolocation
+        get_ip_geolocation.cache_clear()
+        with self.assertRaises(ValueError) as ctx:
+            get_ip_geolocation(ip="8.8.8.8")
+        self.assertIn("Reserved range", str(ctx.exception))
 
     @patch("ovos_utils.geolocation.requests.get")
     def test_unsupported_lang_defaults_to_english(self, mock_get: MagicMock) -> None:
@@ -252,12 +373,26 @@ class TestGetIpGeolocation(unittest.TestCase):
         mock_get.return_value = _make_response(200, self._make_ip_response())
         from ovos_utils.geolocation import get_ip_geolocation
         get_ip_geolocation.cache_clear()
-        # 'fi' (Finnish) is unsupported by ip-api.com
+        # 'fi' (Finnish) is unsupported by ipwho.is
         result = get_ip_geolocation(ip="8.8.8.8", lang="fi")
         self.assertIsNotNone(result)
         # Verify that the request used lang=en
         call_kwargs = mock_get.call_args[1]
         self.assertEqual(call_kwargs["params"]["lang"], "en")
+
+    @patch("ovos_utils.geolocation.requests.get")
+    def test_supported_lang_normalization(self, mock_get: MagicMock) -> None:
+        """get_ip_geolocation should normalize pt and zh tags for ipwho.is."""
+        mock_get.return_value = _make_response(200, self._make_ip_response())
+        from ovos_utils.geolocation import get_ip_geolocation
+
+        for raw_lang, expected_lang in (("pt-PT", "pt-BR"), ("zh", "zh-CN"), ("de-DE", "de")):
+            with self.subTest(raw_lang=raw_lang):
+                get_ip_geolocation.cache_clear()
+                get_ip_geolocation(ip="8.8.8.8", lang=raw_lang)
+                self.assertEqual(
+                    mock_get.call_args[1]["params"]["lang"], expected_lang
+                )
 
     @patch("ovos_utils.geolocation.get_external_ip")
     @patch("ovos_utils.geolocation.requests.get")
@@ -271,6 +406,7 @@ class TestGetIpGeolocation(unittest.TestCase):
         get_ip_geolocation.cache_clear()
         result = get_ip_geolocation(ip="127.0.0.1")
         mock_ext_ip.assert_called_once()
+        self.assertEqual(mock_get.call_args[0][0], "https://ipwho.is/8.8.8.8")
         self.assertIsNotNone(result)
 
 
