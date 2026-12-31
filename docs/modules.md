@@ -14,7 +14,7 @@ This page lists each module of `ovos_utils`. Import only the module that you nee
 | `ovos_utils.bracket_expansion` | `expand_slots()` for sentence templates. `expand_template()` is deprecated: use `expand` of `ovos-spec-tools`. See [utilities.md](utilities.md#text). |
 | `ovos_utils.decorators` | `classproperty` and `timed_lru_cache` |
 | `ovos_utils.device_input` | `InputDeviceHelper`: tells if a touch screen, a mouse or a keyboard is available |
-| `ovos_utils.dialog` | `join_list()`. The dialog renderer and loader functions are deprecated: use `ovos-spec-tools`. |
+| `ovos_utils.dialog` | `join_list()`. The dialog renderer and loader functions are deprecated: use `ovos-spec-tools`. `MustacheDialogRenderer.render()` keeps slot values verbatim and does not parse them as template syntax. |
 | `ovos_utils.events` | `EventContainer`, `EventSchedulerInterface` and handler wrappers. See [events.md](events.md). |
 | `ovos_utils.fakebus` | `FakeBus`, `AsyncFakeBus` and `FakeMessage`. See [fakebus.md](fakebus.md). |
 | `ovos_utils.file_utils` | Resource lookup, vocabulary loading and `FileWatcher`. See [utilities.md](utilities.md#files). |

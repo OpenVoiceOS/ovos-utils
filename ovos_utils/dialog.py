@@ -1,6 +1,7 @@
 import os
 import random
 import re
+import string
 import warnings
 from os.path import join
 from pathlib import Path
@@ -12,6 +13,74 @@ from ovos_utils.file_utils import resolve_resource_file
 from ovos_utils.lang import translate_word
 from ovos_utils.log import LOG, deprecated, log_deprecation
 from ovos_utils.version import VERSION_MAJOR
+
+_FORMATTER = string.Formatter()
+
+
+def _pick_marker(template: str) -> str:
+    """Return a single non-whitespace, non-grammar character absent from *template*."""
+    if "\x00" not in template:
+        return "\x00"
+    for codepoint in range(0xE000, 0xF900):
+        char = chr(codepoint)
+        if char not in template:
+            return char
+    for codepoint in range(0xF0000, 0xFFFFE):
+        char = chr(codepoint)
+        if char not in template:
+            return char
+    raise ValueError("Unable to find an unused placeholder marker for template")
+
+
+def _substitute_placeholders(
+    template: str, context: dict
+) -> tuple[str, list[str], str]:
+    """Format *template* with *context*, replacing slot values with safe tokens.
+
+    Each formatted slot value is captured in a list and replaced in the
+    returned string by ``<marker><index><marker>`` so that
+    ``ovos_spec_tools.expand`` never parses metacharacters or whitespace
+    inside slot values as template syntax. Missing slots raise ``KeyError``,
+    matching ``template.format(**context)``.
+    """
+    marker = ""
+    parts: list[str] = []
+    values: list[str] = []
+    auto_arg_index = 0
+
+    for literal_text, field_name, format_spec, conversion in _FORMATTER.parse(
+        template
+    ):
+        if literal_text:
+            parts.append(literal_text)
+        if field_name is not None:
+            if field_name == "":
+                if auto_arg_index is False:
+                    raise ValueError(
+                        "cannot switch from manual field specification "
+                        "to automatic field numbering"
+                    )
+                field_name = str(auto_arg_index)
+                auto_arg_index += 1
+            elif field_name.isdigit():
+                if auto_arg_index:
+                    raise ValueError(
+                        "cannot switch from manual field specification "
+                        "to automatic field numbering"
+                    )
+                auto_arg_index = False
+
+            obj, _ = _FORMATTER.get_field(field_name, (), context)
+            obj = _FORMATTER.convert_field(obj, conversion)
+            if format_spec:
+                format_spec = _FORMATTER.vformat(format_spec, (), context)
+            rendered = _FORMATTER.format_field(obj, format_spec)
+            if not marker:
+                marker = _pick_marker(template)
+            parts.append(f"{marker}{len(values)}{marker}")
+            values.append(rendered)
+
+    return "".join(parts), values, marker
 
 
 class MustacheDialogRenderer:
@@ -113,16 +182,20 @@ class MustacheDialogRenderer:
             def pick(pool):
                 return pool[0]
 
-        # Replace {key} in line with matching values from context. A line
-        # that needs a value the context lacks is dropped; the call fails
-        # only when every line fails.
+        # Format each slot in line with matching values from context, keeping
+        # slot values behind safe placeholders until after template expansion
+        # so metacharacters inside slot values are never parsed as template
+        # syntax. A line that needs a value the context lacks is dropped; the
+        # call fails only when every line fails.
         error = None
         for pool in pools():
             pool = list(pool)
             while pool:
                 template = pick(pool)
                 try:
-                    line = template.format(**context)
+                    line, values, marker = _substitute_placeholders(
+                        template, context
+                    )
                 except KeyError as e:
                     LOG.warning(f"Dropping dialog line of '{template_name}' "
                                 f"with missing slot {e}: {template}")
@@ -136,6 +209,11 @@ class MustacheDialogRenderer:
         else:
             raise error or IndexError("no dialog lines to render")
         line = random.choice(sorted(expand(line)))
+        if values:
+            token_re = re.compile(
+                re.escape(marker) + r"(\d+)" + re.escape(marker)
+            )
+            line = token_re.sub(lambda m: values[int(m.group(1))], line)
 
         # Here's where we keep track of what we've said recently. Remember,
         # this is by line in the .dialog file, not by exact phrase, so the
