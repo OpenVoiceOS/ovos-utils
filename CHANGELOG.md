@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.15.21a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.21a1) (2026-12-31)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.20a2...0.15.21a1)
+
+**Closed issues:**
+
+- fuzzy\_match ignores the strategy when rapidfuzz is missing [\#525](https://github.com/OpenVoiceOS/ovos-utils/issues/525)
+- uncomment\_json changes a value that holds a line separator [\#519](https://github.com/OpenVoiceOS/ovos-utils/issues/519)
+
+**Merged pull requests:**
+
+- fix: make rapidfuzz a dependency of the base install [\#538](https://github.com/OpenVoiceOS/ovos-utils/pull/538) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix: preserve Unicode separators in commented JSON strings [\#531](https://github.com/OpenVoiceOS/ovos-utils/pull/531) ([Debykyl88](https://github.com/Debykyl88))
+
+## [0.15.20a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.20a2) (2026-12-26)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.20a1...0.15.20a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#529](https://github.com/OpenVoiceOS/ovos-utils/pull/529) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.15.20a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.20a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.19a1...0.15.20a1)
+
+**Merged pull requests:**
+
+- fix: a process status can stop answering status queries [\#523](https://github.com/OpenVoiceOS/ovos-utils/pull/523) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.15.19a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.19a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.18a1...0.15.19a1)
+
+**Merged pull requests:**
+
+- fix: standardize\_lang\_tag uses linguatag, not langcodes [\#521](https://github.com/OpenVoiceOS/ovos-utils/pull/521) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.15.18a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.18a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.17a1...0.15.18a1)
+
+**Merged pull requests:**
+
+- fix: FakeBus discards a malformed frame, and the stale empty-type test goes [\#510](https://github.com/OpenVoiceOS/ovos-utils/pull/510) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.15.17a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.17a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.16a2...0.15.17a1)
@@ -258,10 +304,6 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.15a1...0.14.0a1)
 
-**Merged pull requests:**
-
-- feat: FakeBus mirrors the .intent-suffixed twin for aliased intents [\#411](https://github.com/OpenVoiceOS/ovos-utils/pull/411) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.13.15a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.15a1) (2026-09-01)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.14a2...0.13.15a1)
@@ -285,7 +327,6 @@
 **Merged pull requests:**
 
 - fix: harden MediaEntry against invalid numeric fields and dict2entry error type [\#429](https://github.com/OpenVoiceOS/ovos-utils/pull/429) ([JarbasAl](https://github.com/JarbasAl))
-- perf: skip disabled log call-site resolution [\#415](https://github.com/OpenVoiceOS/ovos-utils/pull/415) ([goldyfruit](https://github.com/goldyfruit))
 
 ## [0.13.13a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.13a1) (2026-08-15)
 
@@ -339,49 +380,25 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.9a1...0.13.9a2)
 
-**Merged pull requests:**
-
-- docs: rewrite README in Simplified Technical English [\#413](https://github.com/OpenVoiceOS/ovos-utils/pull/413) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.13.9a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.9a1) (2026-07-24)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.8a1...0.13.9a1)
-
-**Merged pull requests:**
-
-- fix: watch files that do not exist yet [\#408](https://github.com/OpenVoiceOS/ovos-utils/pull/408) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.13.8a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.8a1) (2026-07-24)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.7a2...0.13.8a1)
 
-**Merged pull requests:**
-
-- fix: FileEventHandler must only fire for the file it watches [\#406](https://github.com/OpenVoiceOS/ovos-utils/pull/406) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.13.7a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.7a2) (2026-07-24)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.7a1...0.13.7a2)
-
-**Merged pull requests:**
-
-- refactor: deprecate create\_self\_signed\_cert [\#404](https://github.com/OpenVoiceOS/ovos-utils/pull/404) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.13.7a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.7a1) (2026-07-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.6a1...0.13.7a1)
 
-**Merged pull requests:**
-
-- fix: replace removed distutils.spawn with shutil.which \(Python 3.12+\) [\#402](https://github.com/OpenVoiceOS/ovos-utils/pull/402) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.13.6a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.6a1) (2026-07-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.5a1...0.13.6a1)
-
-**Merged pull requests:**
-
-- fix: ovos-logs CLI leaves stray file in cwd [\#400](https://github.com/OpenVoiceOS/ovos-utils/pull/400) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.13.5a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.5a1) (2026-07-16)
 
