@@ -21,7 +21,7 @@ dependencies = [
     "rich-click~=1.7",
     "rich>=13.7",
     "python-dateutil",
-    "ovos-spec-tools>=1.10.7a2",  # SpecMessage.SESSION_REJECTED (SESSION-1 §2.5)
+    "ovos-spec-tools>=1.18.2a1",  # Thread-safe mirror guard for FakeBus (ovos-spec-tools#215)
     "linguatag>=7.5.13a1",
     "rapidfuzz>=3.6",
 ]
