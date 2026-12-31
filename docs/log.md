@@ -29,6 +29,8 @@ Each line names the module, function and line of the caller:
 <date> <time> - OVOS - <module>:<function>:<line> - INFO - <message>
 ```
 
+`LOG` creates one logger for each caller, at its first line. Threads that log from one caller for the first time at once share that logger, so each line prints one time.
+
 `LOG("my-service")` sets the name for all later lines, the same as `LOG.name = "my-service"`.
 
 ## Start a service logger
