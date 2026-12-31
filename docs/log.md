@@ -1,99 +1,39 @@
 # Logging
 <!-- agent-hint
-covers: how to log with LOG, start a service logger and mark code as deprecated
+covers: how to log with LOG, configure the log files and mark code as deprecated
 source: ovos_utils/log.py
 generated: no
-verify: python3 docs/check_page.py docs/log.md
+verify: python3 docs/check_examples.py
 see: ovos-logs.md
 -->
 
-**Module:** `ovos_utils.log`
-
----
-
-## `LOG`
-
-A class-based logger that acts as a drop-in replacement for `logging.Logger`. All methods are `@classmethod`, so it can be used without instantiation.
+`ovos_utils.log` gives `LOG`, a logger that needs no setup. All its methods are class methods.
 
 ```python
 from ovos_utils.log import LOG
 
-LOG.debug("Debug message: %s", value)
+value = 42
+LOG.debug("Value: %s", value)
 LOG.info("Started")
 LOG.warning("Watch out")
 LOG.error("Something failed")
-LOG.exception("Unhandled exception")
+try:
+    1 / 0
+except ZeroDivisionError:
+    LOG.exception("Unhandled exception")
 ```
 
-### Logger Name
+Each line names the module, function and line of the caller:
 
-The logger name is determined by inspection of the call stack — it includes the module, function, and line number of the caller, plus `LOG.name` as a prefix. This makes OVOS log lines self-identifying without manually passing a logger name.
-
-```
-2024-01-01 12:00:00.000 - OVOS - ovos_core.skills.skill_manager:load:123 - INFO - Loading skill
+```text
+<date> <time> - OVOS - <module>:<function>:<line> - INFO - <message>
 ```
 
-Set a custom prefix:
+`LOG("my-service")` sets the name for all later lines, the same as `LOG.name = "my-service"`.
 
-```python
-LOG("my-service").info("Ready")
-```
+## Start a service logger
 
-Or set the class-level name:
-
-```python
-LOG.name = "audio"
-```
-
-### Configuration
-
-`LOG` reads from `mycroft.conf["logging"]`:
-
-```json
-{
-  "logging": {
-    "log_level": "DEBUG",
-    "logs": {
-      "path": "/opt/ovos/logs/",
-      "max_bytes": 50000000,
-      "backup_count": 6
-    },
-    "audio": {
-      "log_level": "INFO",
-      "logs": {
-        "path": "/var/log/ovos/"
-      }
-    }
-  }
-}
-```
-
-Service-specific sections (e.g. `logging.audio`) override the global defaults for that service.
-
-### Class Attributes
-
-| Attribute | Default | Description |
-|---|---|---|
-| `name` | `$OVOS_DEFAULT_LOG_NAME` or `OVOS` | Logger name prefix |
-| `level` | `$OVOS_DEFAULT_LOG_LEVEL` or `INFO` | Log level |
-| `base_path` | `stdout` | Log directory (or `"stdout"` for console only) |
-| `max_bytes` | `50_000_000` | Max log file size before rotation |
-| `backup_count` | `3` | Number of rotated log files to keep |
-| `diagnostic_mode` | `False` | If True, log the source bus message for each log call |
-
-### `LOG.init(config)`
-
-Apply configuration from a dict (as returned by `get_logs_config()`). Updates `base_path`, `max_bytes`, `backup_count`, `level`, and `diagnostic_mode`.
-
-### `LOG.set_level(level)`
-
-Update the log level for the class and all existing loggers.
-
----
-
-## `init_service_logger(service_name)`
-
-Initialize `LOG` for a named OVOS service. Sets `LOG.name`, calls `LOG.init()`, and registers a config watcher to reload the log level when `mycroft.conf` changes.
+Call `init_service_logger()` one time when your service starts:
 
 ```python
 from ovos_utils.log import init_service_logger
@@ -101,53 +41,76 @@ from ovos_utils.log import init_service_logger
 init_service_logger("audio")
 ```
 
-Call this once at service startup. Afterwards, `LOG.info(...)` etc. will tag log lines with the service name and write to the configured log file.
+It sets `LOG.name` and reads the logging config of that service. Then `LOG` writes to the console and to `audio.log`, unless the log path is `stdout`. With `ovos-config` installed, it reads the config again when the config changes.
 
----
+## Configuration
 
-## `get_logs_config(service_name, _cfg) → dict`
+`LOG` reads the `logging` section of `mycroft.conf` through `ovos-config`:
 
-Resolve the logging configuration for a given service name by walking the `mycroft.conf["logging"]` hierarchy. Returns a dict with at least `{"level": "INFO"}`.
-
----
-
-## `log_deprecation(log_message, deprecation_version, ...)`
-
-Log a deprecation warning that identifies the external caller (not the deprecation site itself).
-
-```python
-from ovos_utils.log import log_deprecation
-
-log_deprecation("Use new_method() instead", "2.0.0")
+```json
+{
+  "logging": {
+    "log_level": "INFO",
+    "logs": {
+      "path": "/var/log/ovos",
+      "max_bytes": 50000000,
+      "backup_count": 3,
+      "diagnostic": false
+    },
+    "audio": {
+      "log_level": "DEBUG"
+    }
+  }
+}
 ```
 
----
+| Key | Default | Effect |
+| :--- | :--- | :--- |
+| `log_level` | `INFO` | The log level |
+| `logs.path` | The XDG state directory plus `mycroft` | The log directory. The value `stdout` gives console output only. |
+| `logs.max_bytes` | `50000000` | The file size at which the log rotates |
+| `logs.backup_count` | `3` | The number of old files to keep |
+| `logs.diagnostic` | `false` | Also logs the source bus message at debug level |
 
-## `@deprecated(log_message, deprecation_version)`
+A section `logging.<service>` replaces the global `log_level`. When that section has no `log_level`, the level is `INFO`. The `logs` blocks do not merge: the most specific block gives all the values.
 
-Decorator that logs a deprecation warning on every call:
+## Class attributes
+
+| Attribute | Default |
+| :--- | :--- |
+| `name` | `OVOS` |
+| `level` | `INFO` |
+| `base_path` | `stdout` |
+| `max_bytes` | `50000000` |
+| `backup_count` | `3` |
+| `diagnostic_mode` | `False` |
+
+`OVOS_DEFAULT_LOG_NAME` and `OVOS_DEFAULT_LOG_LEVEL` change the first two defaults. `LOG.init(config)` sets the attributes from a `logs` dictionary. `LOG.set_level(level)` sets the level of all loggers. `get_logs_config(service_name)` returns the dictionary for one service.
+
+## Deprecation warnings
 
 ```python
-from ovos_utils.log import deprecated
+from ovos_utils.log import deprecated, log_deprecation
 
 @deprecated("Use new_method() instead", "2.0.0")
 def old_method():
-    ...
+    pass
+
+def legacy_option():
+    log_deprecation("The option is deprecated", "2.0.0")
 ```
 
----
+The warning names the version and the first caller outside the module of the old code. A deprecated function, or a `log_deprecation()` line with a fixed message, gives its warning one time in a process. The warning names only the first caller. All warnings go to the logger `<LOG.name>.deprecation`, so you can filter them by name.
 
-## `get_log_path(service, directories) → Optional[str]`
+## Find log files
 
-Return the log directory path for a given service, as configured in `mycroft.conf`. If `directories` is provided, search that list instead of reading config.
+| Function | Returns |
+| :--- | :--- |
+| `get_log_path(service, directories)` | The log directory of a service. With `directories`, the first one that holds `<service>.log`, or `None`. |
+| `get_log_paths(config)` | The global log directory and each `logging.<service>.path` value |
+| `get_available_logs(directories)` | The names of the `.log` files, such as `audio` or `skills` |
 
-## `get_log_paths(config) → Set[str]`
-
-Return all configured log directories across all services.
-
-## `get_available_logs(directories) → List[str]`
-
-Return a list of log file basenames (e.g. `["audio", "skills", "bus"]`) found in the configured log directories.
+`get_log_paths()` does not read `logging.<service>.logs.path`. `get_log_path()` does.
 
 ---
 [← Events](events.md) · [Home](index.md) · [Next →](ovos-logs.md)

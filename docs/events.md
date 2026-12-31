@@ -1,97 +1,83 @@
 # Events
 <!-- agent-hint
-covers: how to register bus handlers and schedule events with EventContainer and EventSchedulerInterface
+covers: how to track bus handlers with EventContainer, wrap handlers and schedule events
 source: ovos_utils/events.py
 generated: no
-verify: python3 docs/check_page.py docs/events.md my.skill
+verify: python3 docs/check_examples.py
 see: log.md
 -->
 
-**Module:** `ovos_utils.events`
+`ovos_utils.events` tracks the bus handlers of a skill or plugin, so that you can remove them at shutdown.
 
----
-
-## `EventContainer`
-
-Tracks message bus handlers registered by a skill or plugin, allowing clean unregistration on shutdown.
+## EventContainer
 
 ```python
 from ovos_utils.events import EventContainer
+from ovos_utils.fakebus import FakeBus, FakeMessage
 
+bus = FakeBus()
 container = EventContainer(bus)
 
-container.add("my.event", handler)
-container.add("my.once", handler, once=True)
+def handler(message):
+    print(message.msg_type)
 
-# Later:
-container.remove("my.event")
-container.clear()  # remove all
+container.add("my.event", handler)
+container.add("my.first.event", handler, once=True)
+bus.emit(FakeMessage("my.event"))  # prints my.event
+container.clear()
 ```
 
-### Methods
+With no bus, `EventContainer()` makes a `FakeBus`.
 
-| Method | Description |
-|---|---|
-| `set_bus(bus)` | Attach a message bus |
-| `add(name, handler, once=False)` | Register a handler. If `once=True`, automatically unregisters after first call |
-| `remove(name) → bool` | Remove all handlers for `name`. Returns `True` if any were found |
-| `clear()` | Unregister and clear all tracked handlers |
-| `__iter__` | Iterate over `(name, handler)` pairs |
+| Method | Does |
+| :--- | :--- |
+| `set_bus(bus)` | Sets the message bus |
+| `add(name, handler, once=False)` | Adds a handler. With `once=True`, it runs one time. |
+| `remove(name)` | Removes the handlers that this container added for `name`. Returns `True` when it found one. |
+| `clear()` | Removes all handlers of this container |
+| `__iter__` | Gives the `(name, handler)` pairs |
 
-> **Note on `remove()`:** Due to wrapper functions, `bus.remove(name, handler)` may not find the actual registered callable. `EventContainer.remove()` therefore calls `bus.remove_all_listeners(name)` to reliably clear all handlers for a given event name.
+`remove()` and `clear()` keep the handlers that other code added to the bus.
 
----
+## Handler wrappers
 
-## Handler Wrappers
+`create_wrapper(handler, skill_id, on_start, on_end, on_error)` returns a function for an intent handler. That function does these steps:
 
-### `create_wrapper(handler, skill_id, on_start, on_end, on_error)`
+1. It removes the skill ID prefix from the keys of `message.data`.
+2. It calls `on_start(message)`.
+3. It calls `handler(message)`, or `handler()` when the handler takes no argument.
+4. On an exception, it calls `on_error(e, message)`, or `on_error(e)`.
+5. It calls `on_end(message)`, also after an exception.
 
-Creates a wrapped handler for skill intent handlers. The wrapper:
+`create_basic_wrapper(handler, on_error)` calls the handler and logs an exception. Then it calls `on_error(e)`.
 
-1. Calls `unmunge_message(message, skill_id)` to strip the skill ID prefix from intent entity keys
-2. Calls `on_start(message)` if provided
-3. Calls `handler()` or `handler(message)` depending on signature
-4. Calls `on_error(e)` or `on_error(e, message)` on exception
-5. Always calls `on_end(message)` in the `finally` block
+`unmunge_message(message, skill_id)` does step 1 alone. The prefix is the skill ID with `_` for each character that is not a letter or a digit. For the skill `my.skill`, the key `my_skillPlace` becomes `Place`.
 
-### `create_basic_wrapper(handler, on_error)`
+`get_handler_name(handler)` returns the function name. When the owner of a method has a `name`, the result is `name.function`.
 
-Simpler wrapper that calls `handler()` or `handler(message)` and calls `on_error(e)` on exception. Used by `EventSchedulerInterface` for scheduled events.
+## EventSchedulerInterface
 
-### `unmunge_message(message, skill_id)`
-
-Strips the letterified skill ID prefix from intent entity keys in `message.data`. For example, key `myskillMyentity` becomes `Myentity` for skill `my.skill`.
-
-### `get_handler_name(handler) → str`
-
-Returns a human-readable name for a handler function, including the owner object's name if available.
-
----
-
-## `EventSchedulerInterface`
-
-> **Deprecated.** Moved to `ovos_bus_client.apis.events.EventSchedulerInterface`.
-
-Interface for scheduling events via the OVOS message bus scheduler. Emits `mycroft.scheduler.*` messages.
+This class is deprecated. Import it from `ovos-bus-client`:
 
 ```python
-# Preferred import:
 from ovos_bus_client.apis.events import EventSchedulerInterface
 ```
 
-### Methods
+The class in `ovos_utils.events` emits the `mycroft.scheduler.*` messages.
 
-| Method | Description |
-|---|---|
-| `schedule_event(handler, when, data, name, context)` | Schedule a one-time event |
-| `schedule_repeating_event(handler, when, interval, data, name, context)` | Schedule a repeating event |
-| `update_scheduled_event(name, data)` | Update event data |
-| `cancel_scheduled_event(name)` | Cancel a pending event |
-| `get_scheduled_event_status(name) → int` | Seconds until next trigger |
-| `cancel_all_repeating_events()` | Cancel all repeating events |
-| `shutdown()` | Cancel repeating events and clear all registered handlers |
+| Method | Does |
+| :--- | :--- |
+| `set_bus(bus)` | Sets the message bus |
+| `set_id(skill_id)` | Sets the skill ID, which prefixes each event name |
+| `schedule_event(handler, when, data, name, context)` | Schedules one event |
+| `schedule_repeating_event(handler, when, interval, data, name, context)` | Schedules a repeating event |
+| `update_scheduled_event(name, data)` | Changes the data of an event |
+| `cancel_scheduled_event(name)` | Cancels an event |
+| `get_scheduled_event_status(name)` | Returns the seconds until the event. Raises an exception with no answer. |
+| `cancel_all_repeating_events()` | Cancels all repeating events |
+| `shutdown()` | Cancels the repeating events and removes the handlers |
 
-`when` may be a `datetime`, or a positive `int`/`float` representing seconds from now.
+`when` is a `datetime`, or a delay in seconds that is zero or more. A `datetime` with no time zone gets the configured time zone.
 
 ---
 [← FakeBus](fakebus.md) · [Home](index.md) · [Next →](log.md)

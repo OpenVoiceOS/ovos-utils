@@ -1,148 +1,125 @@
-# Process Utilities
+# Process utilities
 <!-- agent-hint
-covers: how a service reports its state and declares its runtime requirements
+covers: how a service reports its state, holds a PID lock and declares runtime requirements
 source: ovos_utils/process_utils.py
 generated: no
-verify: python3 docs/check_page.py docs/process-utils.md mycroft.{name}.all_loaded
-see: utilities.md
+verify: python3 docs/check_examples.py
+see: service-installer.md
 -->
 
-**Module:** `ovos_utils.process_utils`
+`ovos_utils.process_utils` helps a service to report its state and a skill to declare what it needs.
 
----
+## ProcessStatus
 
-## `RuntimeRequirements`
-
-Dataclass that declares what external resources a skill or plugin requires before it can be loaded and while it handles utterances.
+`ProcessStatus` holds the state of a service and answers status requests on the bus.
 
 ```python
-from ovos_utils.process_utils import RuntimeRequirements
-
-class MySkill:
-    runtime_requirements = RuntimeRequirements(
-        network_before_load=False,
-        internet_before_load=False,
-        requires_internet=False,
-        requires_network=False,
-        no_network_fallback=True,
-    )
-```
-
-| Field | Default | Description |
-|---|---|---|
-| `network_before_load` | `True` | Wait for network before loading the skill |
-| `internet_before_load` | `True` | Wait for internet before loading the skill |
-| `gui_before_load` | `False` | Wait for GUI before loading the skill |
-| `requires_internet` | `True` | Internet needed to handle utterances |
-| `requires_network` | `True` | Network needed to handle utterances |
-| `requires_gui` | `False` | GUI needed to handle utterances |
-| `no_internet_fallback` | `False` | Has a cached/offline fallback mode |
-| `no_network_fallback` | `False` | Has a cached/offline fallback mode |
-| `no_gui_fallback` | `True` | Can work voice-only without GUI |
-
-The default values (`True` for `network_before_load` / `internet_before_load`) preserve backwards compatibility with older skills that assumed network availability at load time.
-
----
-
-## `ProcessState`
-
-`IntEnum` representing OVOS service lifecycle stages. Ordered so that `>= ProcessState.ALIVE` works as a range check:
-
-| Value | Name | Description |
-|---|---|---|
-| 0 | `NOT_STARTED` | Process not yet started |
-| 1 | `STARTED` | Process started (basic init done) |
-| 2 | `ERROR` | Non-recoverable error |
-| 3 | `STOPPING` | Shutdown in progress |
-| 4 | `ALIVE` | Core setup complete |
-| 5 | `READY` | Fully loaded and ready to serve |
-
----
-
-## `ProcessStatus`
-
-Tracks the lifecycle state of an OVOS service. Registers message bus handlers for status queries and fires optional callbacks on state transitions.
-
-```python
+from ovos_utils.fakebus import FakeBus, FakeMessage
 from ovos_utils.process_utils import ProcessStatus, StatusCallbackMap
 
 def on_ready():
-    LOG.info("Service ready!")
+    print("ready")
 
-status = ProcessStatus(
-    name="audio",
-    bus=bus,
-    callback_map=StatusCallbackMap(on_ready=on_ready),
-    namespace="mycroft",
-)
-
+bus = FakeBus()
+status = ProcessStatus("audio", bus=bus,
+                       callback_map=StatusCallbackMap(on_ready=on_ready))
 status.set_started()
 status.set_alive()
-status.set_ready()   # fires on_ready()
+status.set_ready()  # prints ready
+
+reply = bus.wait_for_response(FakeMessage("mycroft.audio.is_ready"))
+print(reply.data["status"])  # True
 ```
 
-### Bus Events Registered
+The default `namespace` is `mycroft`.
 
-| Event | Response |
-|---|---|
-| `{namespace}.{name}.is_alive` | `{"status": bool}` — True if state ≥ ALIVE |
-| `{namespace}.{name}.is_ready` | `{"status": bool}` — True if state ≥ READY |
-| `mycroft.{name}.all_loaded` | Same as `is_ready` (backwards compat) |
+| Request | Answer on `<request>.response` |
+| :--- | :--- |
+| `<namespace>.<name>.is_alive` | `{"status": bool}`: true when the state is `ALIVE` or `READY` |
+| `<namespace>.<name>.is_ready` | `{"status": bool}`: true when the state is `READY` |
+| `mycroft.<name>.all_loaded` | The same as `is_ready` |
 
-### State Transition Methods
-
-| Method | Sets state to | Fires callback |
-|---|---|---|
+| Method | Sets state | Calls |
+| :--- | :--- | :--- |
 | `set_started()` | `STARTED` | `on_started` |
 | `set_alive()` | `ALIVE` | `on_alive` |
 | `set_ready()` | `READY` | `on_ready` |
 | `set_stopping()` | `STOPPING` | `on_stopping` |
-| `set_error(err)` | `ERROR` | `on_error(err)` |
+| `set_error(err)` | `ERROR` | `on_error` |
 
-### `StatusCallbackMap`
+`unbind()` stops the answers of this object.
 
-Named tuple with optional fields: `on_started`, `on_alive`, `on_ready`, `on_error`, `on_stopping`. All default to `None`.
+## ProcessState
 
----
+`ProcessState` is an `IntEnum`, so `state >= ProcessState.ALIVE` is true for `ALIVE` and `READY`.
 
-## `MonotonicEvent`
+| Value | Name |
+| :--- | :--- |
+| `0` | `NOT_STARTED` |
+| `1` | `STARTED` |
+| `2` | `ERROR` |
+| `3` | `STOPPING` |
+| `4` | `ALIVE` |
+| `5` | `READY` |
 
-A `threading.Event` subclass with a timeout implementation based on `time.monotonic` to avoid being affected by system clock changes.
+## RuntimeRequirements
+
+A skill declares what it needs before it loads and while it runs. It overrides the `runtime_requirements` class property of the `ovos-workshop` skill class.
+
+```python
+from ovos_utils.decorators import classproperty
+from ovos_utils.process_utils import RuntimeRequirements
+from ovos_workshop.skills.ovos import OVOSSkill
+
+class MySkill(OVOSSkill):
+    @classproperty
+    def runtime_requirements(self):
+        return RuntimeRequirements(network_before_load=False,
+                                   internet_before_load=False,
+                                   requires_internet=False,
+                                   requires_network=False)
+```
+
+| Field | Default | Meaning |
+| :--- | :--- | :--- |
+| `network_before_load` | `True` | Wait for the network before the load |
+| `internet_before_load` | `True` | Wait for the internet before the load |
+| `gui_before_load` | `False` | Wait for a GUI before the load |
+| `requires_internet` | `True` | Needs the internet to answer |
+| `requires_network` | `True` | Needs the network to answer |
+| `requires_gui` | `False` | Needs a GUI to answer |
+| `no_internet_fallback` | `False` | Has a fallback for when the internet is away |
+| `no_network_fallback` | `False` | Has a fallback for when the network is away |
+| `no_gui_fallback` | `True` | Works by voice with no GUI |
+
+## PIDLock
+
+`PIDLock(service)` keeps one process for each service name.
+
+```python
+from ovos_utils.process_utils import PIDLock
+
+lock = PIDLock("skills")
+```
+
+The file is `skills.pid` in the folder `mycroft` of the system temp directory. With `ovos-config`, the folder name is the config base folder. When the file exists, `PIDLock` sends `SIGKILL` to the process that it names. Then it writes the current PID. On `SIGINT` or `SIGTERM`, it deletes the file.
+
+## Signal and reset_sigint_handler
+
+`Signal(sig_value, func)` calls `func()` on a signal, then the handler that was there before. When that handler is the default, the chain raises `KeyboardInterrupt`. When the object is deleted, it puts the old handler back.
+
+`reset_sigint_handler()` sets `SIGINT` to the default Python handler.
+
+## MonotonicEvent
+
+`MonotonicEvent` is a `threading.Event` whose timeout uses `time.monotonic`. A change of the system clock does not change the wait.
 
 ```python
 from ovos_utils.process_utils import MonotonicEvent
 
 event = MonotonicEvent()
-result = event.wait(timeout=5.0)  # monotonic-safe timeout
+is_set = event.wait(timeout=5.0)
 ```
 
-`wait_timeout(timeout)` polls in 0.1-second increments until the event is set or the monotonic deadline passes.
-
 ---
-
-## `PIDLock`
-
-Creates and maintains a PID file in the system temp directory. On construction, kills any existing process with the same service name, then writes the current PID.
-
-```python
-from ovos_utils.process_utils import PIDLock
-
-lock = PIDLock("skills")  # creates /tmp/mycroft/skills.pid
-```
-
-Registers `SIGINT` / `SIGTERM` handlers to delete the PID file on exit. The directory is resolved from `ovos_config` if available, otherwise from `OVOS_CONFIG_BASE_FOLDER` env var (default: `mycroft`).
-
----
-
-## `Signal`
-
-Chainable POSIX signal handler. Each instance installs a user function as the new handler and calls the previous handler in LIFO order. Restored on garbage collection.
-
----
-
-## `reset_sigint_handler()`
-
-Reset `SIGINT` to the default Python handler. Needed when starting OVOS services from shell scripts that have modified the signal mask.
-
----
-[← ovos-logs](ovos-logs.md) · [Home](index.md) · [Next →](utilities.md)
+[← ovos-logs](ovos-logs.md) · [Home](index.md) · [Next →](service-installer.md)
