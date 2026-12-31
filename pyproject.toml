@@ -13,14 +13,17 @@ requires-python = ">=3.9"
 dependencies = [
     "pexpect~=4.9",
     "requests~=2.26",
-    "json_database~=0.10",
+    "json_database>=0.10",
     "kthread~=0.2",
     "watchdog",
     "pyee>=8.0.0",
     "combo-lock~=0.2",
     "rich-click~=1.7",
-    "rich~=13.7",
+    "rich>=13.7",
     "python-dateutil",
+    "ovos-spec-tools>=1.10.7a2",  # SpecMessage.SESSION_REJECTED (SESSION-1 §2.5)
+    "linguatag>=7.5.13a1",
+    "rapidfuzz>=3.6",
 ]
 
 [project.urls]
@@ -29,12 +32,10 @@ Repository = "https://github.com/OpenVoiceOS/ovos_utils"
 
 [project.optional-dependencies]
 extras = [
-    "rapidfuzz>=3.6,<4.0",
     "ovos-plugin-manager>=0.0.25",
     "ovos-config>=0.0.12",
     "ovos-workshop>=0.0.13",
-    "ovos_bus_client>=0.0.8",
-    "langcodes",
+    "ovos_bus_client>=2.11.29a1",
     "timezonefinder",
     "oauthlib~=3.2",
     "orjson",

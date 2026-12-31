@@ -40,11 +40,8 @@ def threaded_timeout(timeout: int = 5) -> Callable:
 
             t = Thread(target=func_wrapped)
             t.daemon = True
-            try:
-                t.start()
-                t.join(timeout)
-            except Exception as je:
-                raise je
+            t.start()
+            t.join(timeout)
             ret = res[0]
             if isinstance(ret, BaseException):
                 raise ret

@@ -1,12 +1,12 @@
 import json
-from copy import copy
+from io import StringIO
 
 
 def nested_get(base, key_list):
     """Access a nested object in base by item sequence."""
     if not len(key_list):
         return None
-    val = copy(base)
+    val = base
     for key in key_list:
         if key not in val:
             return None
@@ -28,10 +28,10 @@ def nested_delete(base, key_list):
         return base
     d = base
     for key in key_list[:-1]:
-        if key not in base:
+        if not isinstance(d, dict) or key not in d:
             return base
         d = d[key]
-    if key_list[-1] in d:
+    if isinstance(d, dict) and key_list[-1] in d:
         d.pop(key_list[-1])
     return base
 
@@ -93,7 +93,7 @@ def merge_dict(base, delta, merge_lists=False, skip_empty=False,
                 # dont replace if new entry is empty
                 # False and 0 should still be replaced
                 pass
-            elif all((isinstance(b, list), isinstance(d, list), merge_lists)):
+            elif merge_lists and isinstance(b, list) and isinstance(d, list):
                 if no_dupes:
                     base[k] += [item for item in d if item not in base[k]]
                 else:
@@ -145,14 +145,16 @@ def uncomment_json(commented_json_str):
     Returns:
         str: uncommented, legal JSON
     """
-    lines = commented_json_str.splitlines()
+    # Only CR, LF and CRLF end a line. Other Unicode separators can be
+    # literal characters in a JSON string.
+    lines = StringIO(commented_json_str, newline=None)
     # remove all comment lines, starting with // or #
     nocomment = []
     for line in lines:
         stripped = line.lstrip()
-        if stripped.startswith("//") or stripped.startswith("#"):
+        if stripped.startswith(("//", "#")):
             continue
-        nocomment.append(line)
+        nocomment.append(line.removesuffix("\n"))
 
     return " ".join(nocomment)
 

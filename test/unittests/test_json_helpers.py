@@ -1,3 +1,4 @@
+import json
 import unittest
 from copy import deepcopy
 from ovos_utils.json_helper import merge_dict, is_compatible_dict,\
@@ -17,7 +18,21 @@ class TestJsonHelpers(unittest.TestCase):
 
     def test_uncomment_json(self):
         from ovos_utils.json_helper import uncomment_json
-        # TODO
+
+        for newline in ("\n", "\r\n", "\r"):
+            with self.subTest(newline=newline):
+                text = newline.join(['{', '  // comment', '  # comment', '"id": 1', '}', ''])
+                self.assertEqual(uncomment_json(text), '{ "id": 1 }')
+
+    def test_uncomment_json_preserves_unicode_separators_in_strings(self):
+        from ovos_utils.json_helper import uncomment_json
+
+        for separator in ("\u0085", "\u2028", "\u2029"):
+            for suffix in ("text", "// text", "# text"):
+                with self.subTest(separator=separator, suffix=suffix):
+                    data = {"title": "first" + separator + suffix}
+                    text = json.dumps(data, ensure_ascii=False)
+                    self.assertEqual(json.loads(uncomment_json(text)), data)
 
     def test_invert_dict(self):
         dct = {'a': 1, 'b': "d"}
@@ -79,6 +94,24 @@ class TestJsonHelpers(unittest.TestCase):
         dct = {'a': 1, 'b': {'c': 1, 'd': 2}}
         nested_delete(dct, ["b"])
         self.assertEqual(dct, {"a": 1})
+
+    def test_nested_delete_deep_path(self):
+        dct = {"a": {"b": {"c": 1}}}
+        self.assertEqual(nested_delete(dct, ["a", "b", "c"]),
+                         {"a": {"b": {}}})
+
+    def test_nested_delete_missing_path_is_noop(self):
+        dct = {"a": {"x": 1}, "b": 2}
+        self.assertEqual(nested_delete(dct, ["a", "b", "c"]),
+                         {"a": {"x": 1}, "b": 2})
+        dct = {"x": {"a": 5}}
+        self.assertEqual(nested_delete(dct, ["x", "a", "b"]), {"x": {"a": 5}})
+        self.assertEqual(nested_delete(dct, ["x", "a", "b", "c"]), {"x": {"a": 5}})
+
+    def test_flattened_delete_nested(self):
+        dct = {"a": {"b": {"c": 1, "d": 2}}}
+        self.assertEqual(flattened_delete(dct, "a:b:c"),
+                         {"a": {"b": {"d": 2}}})
 
     def test_compatible_dict(self):
         d0 = {"k2": 2, "k3": [0, 0], "k4": {"not": "yeah"}}

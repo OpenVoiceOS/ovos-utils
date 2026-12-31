@@ -1,87 +1,77 @@
-# OVOS-utils
+# ovos-utils
+<!-- agent-hint
+covers: what ovos-utils is, how to install it, and where each topic is documented
+source: pyproject.toml, ovos_utils/fakebus.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
-collection of simple utilities for use across the mycroft ecosystem
+`ovos-utils` is the shared utility library of OpenVoiceOS. It gives logging, process status, event helpers, file and network helpers, media types and XDG paths. It also gives a fake message bus for tests and the `ovos-logs` command. `ovos-core`, `ovos-workshop`, `ovos-bus-client` and `ovos-config` depend on it.
 
 ## Install
 
 ```bash
-pip install ovos_utils
+uv pip install --prerelease=allow ovos-utils
 ```
 
-## Commandline scripts
-### ovos-logs
- Small helper tool to quickly navigate the logs, create slices and quickview errors  
+These pages describe the prereleases. Release 0.8.5 does not have `AsyncFakeBus` or the metrics endpoint, so the command needs `--prerelease=allow`.
 
----------------
-- **ovos-logs slice [options]**
+Some modules need the `extras` extra. [docs/modules.md](docs/modules.md#optional-dependencies) names them.
 
-  **Slice logs of a given time period. Defaults on the last service start (`-s`) until now (`-u`)**
+```bash
+uv pip install --prerelease=allow "ovos-utils[extras]"
+```
 
-  _Different logs can be picked using the `-l` option. All logs will be included if not specified._  
-  _Optionally the directory where the logs are stored (`-p`) and the file where the slices should be dumped (`-f`) can be specified._
-    
+## Quickstart
 
-  _[ex: `ovos-logs slice`]_  
-  <sup>_Slice all logs from service start up until now._</sup>
-  
-  _[ex: `ovos-logs slice -s 17:05:20 -u 17:05:25`]_  
-  <sup>_Slice all logs from 17:05:20 until 17:05:25._</sup>    
-  <sup>_**no logs in that timeframe in other present logs_</sup>
-  <img width="1898" alt="Screenshot 2023-12-25 185004" src="https://github.com/emphasize/ovos-utils/assets/25036977/c7918bd6-0e13-46af-8016-55486b9a786e">  
-   
-  _[ex: `ovos-logs slice -s 17:05:20 -u 17:05:25 -l skills`]_  
-  <sup>_Slice skills.log from 17:05:20 until 17:05:25._</sup>
-  
-  _[ex: `ovos-logs slice -s 17:05:20 -u 17:05:25 -f ~/testslice.log`]_  
-  <sup>_Slice the logs from 17:05:20 until 17:05:25 on all log files and dump the slices in the file ~/testslice.log (default: `~/slice_<timestamp>.log`)._</sup>
-  <img width="1246" alt="Screenshot 2023-12-25 190732" src="https://github.com/emphasize/ovos-utils/assets/25036977/dda99d8a-2739-4872-b81a-f44902b43d7d">
---------------
+Test a bus handler with `FakeBus`, with no messagebus server:
 
-- **ovos-logs list [-e|-w|-d|-x] [options]**
+```python
+from ovos_utils.fakebus import FakeBus, FakeMessage
 
-  **List logs by severity (error/warning/debug/exception). A log level has to be specified - more than one can be listed**  
+bus = FakeBus()
 
-  _A start and end date can be specified using the `-s` and `-u` options. Defaults to the last service start until now._  
-  _Different logs can be picked using the `-l` option. All logs will be included if not specified._  
-  _Optionally, the directory where the logs are stored (`-p`) and the file where the slices should be dumped (`-f`) can be passed as arguments._  
+def on_utterance(message):
+    print(message.data["utterances"])
 
-  _[ex: `ovos-logs list -x`]_  
-  <sup>_List the logs with level EXCEPTION (plus tracebacks) from the last service start until now._</sup>
-  <img width="992" alt="Screenshot 2023-12-25 184321" src="https://github.com/emphasize/ovos-utils/assets/25036977/da8be23a-4268-4647-8dd3-32c1a889440c">
-  
-  _[ex: `ovos-logs list -w -e -s 20-12-2023 -l bus -l skills`]_  
-  <sup>_List the logs with level WARNING and ERROR from the 20th of December 2023 until now from the logs bus.log and skills.log._</sup>
-  <img width="1898" alt="Screenshot 2023-12-25 173739" src="https://github.com/emphasize/ovos-utils/assets/25036977/c5703195-4393-4989-ae40-b37638438c92">
----------------------
+bus.on("recognizer_loop:utterance", on_utterance)
+bus.emit(FakeMessage("recognizer_loop:utterance", {"utterances": ["hello"]}))
+```
 
-- **ovos-logs reduce [options]**
-  
-  **Downsize logs to a given size (in bytes) or remove entries before a given date.**  
-    
-  _Different logs can be included using the `-l` option. If not specified, all logs will be included._  
-  _Optionally the directory where the logs are stored (`-p`) can be specified._  
-  
-  _[ex: `ovos-logs reduce`]_  
-  <sup>_Downsize all logs to 0 bytes_</sup>  
+```text
+['hello']
+```
 
-  _[ex: `ovos-logs reduce -s 1000000`]_  
-  <sup>_Downsize all logs to ~1MB (latest logs)_</sup>  
+## Documentation
 
-  _[ex: `ovos-logs reduce -d "1-12-2023 17:00"`]_  
-  <sup>_Downsize all logs to entries after the specified date/time_</sup>  
+| Page | What you get there |
+| :--- | :--- |
+| [docs/modules.md](docs/modules.md) | Each module, its optional dependencies and the environment variables |
+| [docs/fakebus.md](docs/fakebus.md) | How to test bus code with `FakeBus` and `AsyncFakeBus` |
+| [docs/events.md](docs/events.md) | How to track and remove bus handlers |
+| [docs/log.md](docs/log.md) | How to log with `LOG` and configure the log files |
+| [docs/ovos-logs.md](docs/ovos-logs.md) | How to slice, list and shrink service logs |
+| [docs/process-utils.md](docs/process-utils.md) | How a service reports its state |
+| [docs/service-installer.md](docs/service-installer.md) | How a service installs Python packages on request |
+| [docs/media.md](docs/media.md) | The media entry and playlist types of the media player |
+| [docs/utilities.md](docs/utilities.md) | File, network, sound, thread, text, time and location helpers |
+| [docs/metrics.md](docs/metrics.md) | How to time code and turn on the metrics endpoint |
+| [docs/prerelease-quirks.md](docs/prerelease-quirks.md) | How the prereleases differ from release 0.8.5 |
+| [OVOS technical manual: Core Libraries](https://openvoiceos.github.io/beta-technical-manual/core-libraries/) | Where this library is in the set of OVOS libraries |
 
-  _[ex: `ovos-logs reduce -s 1000000 -l skills -l bus`]_  
-  <sup>_Downsize skills.log and bus.log to ~1MB (latest logs)_</sup>  
+## Related projects
 
----------------------
+- [ovos-bus-client](https://github.com/OpenVoiceOS/ovos-bus-client): the real bus client that `FakeBus` stands in for.
+- [ovos-config](https://github.com/OpenVoiceOS/ovos-config): gives the config values that `LOG`, `PIDLock` and `ovos-logs` use.
+- [ovos-workshop](https://github.com/OpenVoiceOS/ovos-workshop): the skill framework that uses these helpers.
 
-- **ovos-logs show -l [servicelog]**
+Report a bug as an issue on this repository.
 
-  **Show logs**
+## Credits
 
-  _[ex: `ovos-logs show -l bus`]_  
-  <sup>_Show the logs from bus.log._</sup>  
+`ovos_utils/xdg_utils.py` has the copyright of Scott Stevenson. The file holds its permission notice.
 
-  _[ex: wrong servicelog]_  
-  <sup>_**logs shown depending on the logs present in the folder_</sup>
+## License
 
+Apache License 2.0. See [LICENSE](LICENSE).
