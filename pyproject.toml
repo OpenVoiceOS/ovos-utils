@@ -23,6 +23,7 @@ dependencies = [
     "python-dateutil",
     "ovos-spec-tools>=1.10.7a2",  # SpecMessage.SESSION_REJECTED (SESSION-1 §2.5)
     "linguatag>=7.5.13a1",
+    "rapidfuzz>=3.6",
 ]
 
 [project.urls]
@@ -31,7 +32,6 @@ Repository = "https://github.com/OpenVoiceOS/ovos_utils"
 
 [project.optional-dependencies]
 extras = [
-    "rapidfuzz>=3.6,<4.0",
     "ovos-plugin-manager>=0.0.25",
     "ovos-config>=0.0.12",
     "ovos-workshop>=0.0.13",

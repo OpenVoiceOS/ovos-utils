@@ -14,6 +14,7 @@ This page lists the main differences between a `dev` prerelease and release 0.8.
 - `ovos-utils` depends on `ovos-spec-tools` and `linguatag`.
 - The `json_database` requirement is `json_database>=0.10`, so 1.x is accepted.
 - The `rich` requirement is `rich>=13.7`, with no upper bound.
+- `rapidfuzz` is a dependency of the base install. A match strategy never falls back to another scorer.
 
 ## Bus
 

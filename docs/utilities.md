@@ -143,7 +143,7 @@ sentences = expand_slots("(turn|switch) on the {thing}",
                          {"thing": ["light", "fan"]})
 ```
 
-`match_one()` returns the best choice and its score from 0 to 1. `match_all()` returns all choices, best first. For a dictionary of choices, they compare the keys and return the values. The default strategy is `SIMPLE_RATIO`. Without `rapidfuzz`, each other strategy falls back to it and logs an error ([#525](https://github.com/OpenVoiceOS/ovos-utils/issues/525)).
+`match_one()` returns the best choice and its score from 0 to 1. `match_all()` returns all choices, best first. For a dictionary of choices, they compare the keys and return the values. The default strategy is `SIMPLE_RATIO`. `SIMPLE_RATIO` uses `difflib.SequenceMatcher`. `rapidfuzz`, a dependency of the base install, computes each other strategy.
 
 `expand_slots()` expands the `(a|b)` and `[optional]` parts, then fills each `{slot}` with each value.
 
