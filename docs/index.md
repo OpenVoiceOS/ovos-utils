@@ -34,4 +34,3 @@ The [README](../README.md#install) has the install command and a first example.
 | [media.md](media.md) | `MediaEntry`, `PluginStream` and `Playlist` |
 | [utilities.md](utilities.md) | File, network, sound, thread, XDG, text, time and location helpers |
 | [metrics.md](metrics.md) | How to time code and turn on the metrics endpoint |
-| [prerelease-quirks.md](prerelease-quirks.md) | How the prereleases differ from release 0.8.5 |

@@ -57,7 +57,6 @@ bus.emit(FakeMessage("recognizer_loop:utterance", {"utterances": ["hello"]}))
 | [docs/media.md](docs/media.md) | The media entry and playlist types of the media player |
 | [docs/utilities.md](docs/utilities.md) | File, network, sound, thread, text, time and location helpers |
 | [docs/metrics.md](docs/metrics.md) | How to time code and turn on the metrics endpoint |
-| [docs/prerelease-quirks.md](docs/prerelease-quirks.md) | How the prereleases differ from release 0.8.5 |
 | [OVOS technical manual: Core Libraries](https://openvoiceos.github.io/beta-technical-manual/core-libraries/) | Where this library is in the set of OVOS libraries |
 
 ## Related projects
