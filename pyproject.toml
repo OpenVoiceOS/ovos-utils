@@ -23,7 +23,7 @@ dependencies = [
     "python-dateutil",
     "ovos-spec-tools>=1.10.7a2",  # SpecMessage.SESSION_REJECTED (SESSION-1 §2.5)
     "linguatag>=7.5.13a1",
-    "rapidfuzz>=3.6,<4.0",
+    "rapidfuzz>=3.6",
 ]
 
 [project.urls]
