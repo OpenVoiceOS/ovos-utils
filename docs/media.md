@@ -63,6 +63,8 @@ A `Playlist` is a `list` of entries with a `position`. Give its fields as keywor
 
 A position outside the list goes back to `0`. `length` is `-1` when one entry has a negative length.
 
+`Playlist.as_dict` preserves the playlist's `artist`, `media_type`, `playback` and `uri`. A provider can use the playlist URI to expand an album. Each track keeps its own URI.
+
 `dict2entry(track)` returns a `Playlist` for a dictionary with a `playlist` that is not empty. It returns a `PluginStream` for `extractor_id`, and a `MediaEntry` for `uri`. Other dictionaries raise `ValueError`.
 
 ## Enums
@@ -71,7 +73,6 @@ A position outside the list goes back to `0`. `length` is `-1` when one entry ha
 
 ## Limits
 
-- `Playlist.as_dict` drops the artist, media type and playback type ([#515](https://github.com/OpenVoiceOS/ovos-utils/issues/515)).
 - `Playlist.as_dict` and `length` skip a playlist inside a playlist ([#513](https://github.com/OpenVoiceOS/ovos-utils/issues/513)).
 - `MediaEntry` and `PluginStream` have no album field ([#514](https://github.com/OpenVoiceOS/ovos-utils/issues/514)).
 
