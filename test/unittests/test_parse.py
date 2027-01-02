@@ -2,13 +2,14 @@
 # Licensed under the Apache License, Version 2.0
 
 import unittest
+from importlib.metadata import requires
+
 from ovos_utils.parse import (
     MatchStrategy,
     fuzzy_match,
     match_one,
     match_all,
     remove_parentheses,
-    _validate_matching_strategy,
 )
 
 
@@ -28,20 +29,19 @@ class TestMatchStrategy(unittest.TestCase):
         self.assertIsInstance(MatchStrategy.SIMPLE_RATIO, int)
 
 
-class TestValidateMatchingStrategy(unittest.TestCase):
-    def test_simple_ratio_always_valid(self):
-        result = _validate_matching_strategy(MatchStrategy.SIMPLE_RATIO)
-        self.assertEqual(result, MatchStrategy.SIMPLE_RATIO)
+class TestRapidfuzzRequired(unittest.TestCase):
+    def test_rapidfuzz_is_not_behind_an_extra(self):
+        found = [r for r in requires("ovos-utils") if r.startswith("rapidfuzz")]
+        self.assertEqual(len(found), 1)
+        self.assertNotIn("extra ==", found[0])
 
-    def test_falls_back_without_rapidfuzz(self):
-        import ovos_utils.parse as parse_module
-        original = parse_module.rapidfuzz
-        parse_module.rapidfuzz = None
-        try:
-            result = _validate_matching_strategy(MatchStrategy.RATIO)
-            self.assertEqual(result, MatchStrategy.SIMPLE_RATIO)
-        finally:
-            parse_module.rapidfuzz = original
+    def test_token_sort_ratio_ignores_word_order(self):
+        a, b = "thriller michael jackson", "michael jackson thriller"
+        self.assertEqual(
+            fuzzy_match(a, b, strategy=MatchStrategy.TOKEN_SORT_RATIO), 1.0)
+        # SequenceMatcher: one common block of 15 characters, 2 * 15 / 48
+        self.assertEqual(
+            fuzzy_match(a, b, strategy=MatchStrategy.SIMPLE_RATIO), 0.625)
 
 
 class TestFuzzyMatch(unittest.TestCase):

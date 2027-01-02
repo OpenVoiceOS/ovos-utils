@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.15.21a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.21a1) (2026-12-31)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.20a2...0.15.21a1)
+
+**Closed issues:**
+
+- fuzzy\_match ignores the strategy when rapidfuzz is missing [\#525](https://github.com/OpenVoiceOS/ovos-utils/issues/525)
+- uncomment\_json changes a value that holds a line separator [\#519](https://github.com/OpenVoiceOS/ovos-utils/issues/519)
+
+**Merged pull requests:**
+
+- fix: make rapidfuzz a dependency of the base install [\#538](https://github.com/OpenVoiceOS/ovos-utils/pull/538) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix: preserve Unicode separators in commented JSON strings [\#531](https://github.com/OpenVoiceOS/ovos-utils/pull/531) ([Debykyl88](https://github.com/Debykyl88))
+
 ## [0.15.20a2](https://github.com/OpenVoiceOS/ovos-utils/tree/0.15.20a2) (2026-12-26)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.15.20a1...0.15.20a2)
@@ -290,10 +304,6 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.15a1...0.14.0a1)
 
-**Merged pull requests:**
-
-- feat: FakeBus mirrors the .intent-suffixed twin for aliased intents [\#411](https://github.com/OpenVoiceOS/ovos-utils/pull/411) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.13.15a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.15a1) (2026-09-01)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.14a2...0.13.15a1)
@@ -317,7 +327,6 @@
 **Merged pull requests:**
 
 - fix: harden MediaEntry against invalid numeric fields and dict2entry error type [\#429](https://github.com/OpenVoiceOS/ovos-utils/pull/429) ([JarbasAl](https://github.com/JarbasAl))
-- perf: skip disabled log call-site resolution [\#415](https://github.com/OpenVoiceOS/ovos-utils/pull/415) ([goldyfruit](https://github.com/goldyfruit))
 
 ## [0.13.13a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.13a1) (2026-08-15)
 
@@ -371,17 +380,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.9a1...0.13.9a2)
 
-**Merged pull requests:**
-
-- docs: rewrite README in Simplified Technical English [\#413](https://github.com/OpenVoiceOS/ovos-utils/pull/413) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.13.9a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.9a1) (2026-07-24)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-utils/compare/0.13.8a1...0.13.9a1)
-
-**Merged pull requests:**
-
-- fix: watch files that do not exist yet [\#408](https://github.com/OpenVoiceOS/ovos-utils/pull/408) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.13.8a1](https://github.com/OpenVoiceOS/ovos-utils/tree/0.13.8a1) (2026-07-24)
 
