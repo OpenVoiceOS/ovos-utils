@@ -428,9 +428,7 @@ class Playlist(list):
 
     @property
     def as_dict(self) -> dict:
-        """
-        Return a dict representation of this MediaEntry
-        """
+        """Return a dictionary of this playlist, including nested playlists."""
         data = {
             "title": self.title,
             "position": self.position,
@@ -439,22 +437,22 @@ class Playlist(list):
             "match_confidence": self.match_confidence,
             "skill_id": self.skill_id,
             "skill_icon": self.skill_icon,
-            "playlist": [e.as_dict for e in self.entries]
+            "playlist": [e.as_dict for e in self._iter_members()]
         }
         return data
 
-    @property
-    def entries(self) -> List[Union[MediaEntry, PluginStream]]:
-        """
-        Return a list of MediaEntry objects in the playlist
-        """
-        entries = []
+    def _iter_members(self):
+        """Yield tracks, streams and nested playlists in their original order."""
         for e in self:
             if isinstance(e, dict):
                 e = dict2entry(e)
-            if isinstance(e, (MediaEntry, PluginStream)):
-                entries.append(e)
-        return entries
+            if isinstance(e, (MediaEntry, PluginStream, Playlist)):
+                yield e
+
+    @property
+    def entries(self) -> List[Union[MediaEntry, PluginStream]]:
+        """Return the tracks and streams directly in this playlist."""
+        return [e for e in self._iter_members() if isinstance(e, (MediaEntry, PluginStream))]
 
     @property
     def current_track(self) -> Optional[Union[MediaEntry, PluginStream]]:
